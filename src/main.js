@@ -1404,12 +1404,17 @@ async function main() {
         fpsFrames++
         if (fpsAcc >= 0.5) {
           const info = renderer.info.render
+          frameMs.push(realDt * 1000)
+          if (frameMs.length > 240) frameMs.shift()
+          const sorted = frameMs.slice().sort((a, b) => a - b)
+          const pct = (p) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))] || 0
           statsEl.textContent =
             `gpu        ${gpuName}\n` +
             `dpr        ${renderer.getPixelRatio().toFixed(2)}  shadow ${sun.shadow.mapSize.x}\n` +
             `draw call  ${info.calls}\n` +
             `triangles  ${(info.triangles / 1000).toFixed(1)}k\n` +
             `fps        ${(fpsFrames / fpsAcc).toFixed(0)}\n` +
+            `frame      p95 ${pct(0.95).toFixed(1)}  p99 ${pct(0.99).toFixed(1)} ms\n` +
             `pos y      ${player.pos.y.toFixed(2)}\n` +
             `ground y   ${heightAt(player.pos.x, player.pos.z).toFixed(2)}\n` +
             `x / z      ${player.pos.x.toFixed(0)} / ${player.pos.z.toFixed(0)}`
@@ -1425,6 +1430,7 @@ async function main() {
   let gpuName = 'unknown'
   let fpsAcc = 0
   let fpsFrames = 0
+  const frameMs = []
   if (params.get('stats') === '1') {
     statsEl = document.createElement('div')
     statsEl.style.cssText =
