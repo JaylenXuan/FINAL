@@ -404,26 +404,56 @@ async function main() {
       }
     }
 
-    // 主教室里有老师和三个同学；其他教室保持安静场景
+    // 主教室里有老师：站立低模，只负责出声和站在讲台后；不做移动/交互
     const homeroom = roomDefs[0]
     const [hx, hy, hz] = homeroom.origin
     const teacher = new THREE.Group()
-    const teacherBody = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.24, 0.92, 6, 10),
-      new THREE.MeshStandardMaterial({ color: 0x2f3540, roughness: 0.9 })
-    )
-    teacherBody.position.y = 0.78
-    teacherBody.castShadow = true
-    teacher.add(teacherBody)
-    const teacherHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.17, 14, 12),
-      new THREE.MeshStandardMaterial({ color: 0xd7b48f, roughness: 0.9 })
-    )
-    teacherHead.position.y = 1.52
-    teacherHead.castShadow = true
-    teacher.add(teacherHead)
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xd6b08c, roughness: 0.9 })
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0x2c3b35, roughness: 0.9 })
+    const trouserMat = new THREE.MeshStandardMaterial({ color: 0x202a27, roughness: 0.95 })
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0xeee9df, roughness: 0.85 })
+    const tieMat = new THREE.MeshStandardMaterial({ color: 0x7b3f37, roughness: 0.8 })
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x3c332c, roughness: 1 })
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x17191a, roughness: 0.7 })
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x31302c, roughness: 0.6, metalness: 0.3 })
+
+    const part = (geometry, material, x, y, z) => {
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.position.set(x, y, z)
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      teacher.add(mesh)
+      return mesh
+    }
+    // 双腿和皮鞋
+    for (const sx of [-1, 1]) {
+      part(new THREE.BoxGeometry(0.16, 0.78, 0.18), trouserMat, sx * 0.12, 0.47, 0)
+      part(new THREE.BoxGeometry(0.19, 0.08, 0.3), shoeMat, sx * 0.12, 0.04, 0.06)
+    }
+    // 躯干、白衬衫、领带、西装翻领
+    part(new THREE.BoxGeometry(0.52, 0.62, 0.28), suitMat, 0, 1.06, 0)
+    part(new THREE.BoxGeometry(0.2, 0.52, 0.02), shirtMat, 0, 1.12, 0.145)
+    part(new THREE.BoxGeometry(0.07, 0.34, 0.025), tieMat, 0, 1.1, 0.16)
+    for (const sx of [-1, 1]) {
+      part(new THREE.BoxGeometry(0.16, 0.5, 0.035), suitMat, sx * 0.14, 1.1, 0.15)
+      // 手臂自然下垂，袖口露出一点皮肤
+      part(new THREE.BoxGeometry(0.13, 0.56, 0.16), suitMat, sx * 0.35, 1.02, 0)
+      part(new THREE.SphereGeometry(0.075, 10, 8), skinMat, sx * 0.35, 0.71, 0.01)
+    }
+    // 脖子、头、头发、眼镜
+    part(new THREE.CylinderGeometry(0.075, 0.085, 0.12, 10), skinMat, 0, 1.42, 0)
+    const head = part(new THREE.SphereGeometry(0.165, 16, 12), skinMat, 0, 1.58, 0)
+    head.scale.set(0.92, 1.05, 0.92)
+    const hair = part(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 1.61, -0.015)
+    hair.scale.set(0.96, 0.92, 0.96)
+    part(new THREE.BoxGeometry(0.07, 0.045, 0.03), hairMat, 0, 1.56, 0.155)
+    for (const sx of [-1, 1]) {
+      part(new THREE.BoxGeometry(0.075, 0.018, 0.02), frameMat, sx * 0.072, 1.59, 0.148)
+      part(new THREE.BoxGeometry(0.05, 0.028, 0.012), frameMat, sx * 0.13, 1.59, 0.14)
+    }
     teacher.position.set(hx, hy, hz - 2.8)
     scene.add(teacher)
+    world.teacher = teacher
   }
 
   /* ---------- 教学楼B：一个主入口 + 一条长走廊 + 8 间教室门 ---------- */
@@ -443,6 +473,40 @@ async function main() {
 
     const zFront = siteZ + BLD_D / 2
     const zBack = siteZ - BLD_D / 2
+
+    // 侧墙：从正面看是入口翼，从背面看必须是一栋完整的楼，
+    // 不能只立一张正立面让 OSM 教学楼 B 从后面漏出来。
+    for (const sx of [-1, 1]) {
+      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, BLD_FH, BLD_D), stone)
+      sideWall.position.set(siteX + sx * (BLD_W / 2 - 0.15), siteY + BLD_FH / 2, siteZ)
+      sideWall.castShadow = true
+      sideWall.receiveShadow = true
+      scene.add(sideWall)
+      for (let k = 0; k < 3; k++) {
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.35), glass)
+        win.position.set(siteX + sx * (BLD_W / 2 + 0.012), siteY + 2.7, siteZ - 2.7 + k * 2.7)
+        win.rotation.y = sx * Math.PI / 2
+        scene.add(win)
+      }
+    }
+
+    // 背墙：中间留出 6.4m 宽的连廊洞口，接到真实教学楼 B
+    const linkW = 6.4
+    const backSideW = (BLD_W - linkW) / 2
+    for (const sx of [-1, 1]) {
+      const backSide = new THREE.Mesh(new THREE.BoxGeometry(backSideW, BLD_FH, 0.3), stone)
+      backSide.position.set(siteX + sx * (linkW / 2 + backSideW / 2), siteY + BLD_FH / 2, zBack)
+      backSide.castShadow = true
+      backSide.receiveShadow = true
+      scene.add(backSide)
+    }
+    const backHeader = new THREE.Mesh(new THREE.BoxGeometry(linkW, BLD_FH - 3.1, 0.3), stone)
+    backHeader.position.set(siteX, siteY + 3.1 + (BLD_FH - 3.1) / 2, zBack)
+    backHeader.castShadow = true
+    scene.add(backHeader)
+    const backDoor = new THREE.Mesh(new THREE.PlaneGeometry(linkW - 0.5, 2.95), glass)
+    backDoor.position.set(siteX, siteY + 1.5, zBack - 0.16)
+    scene.add(backDoor)
 
     // 屋顶 / 女儿墙
     const roof = new THREE.Mesh(new THREE.BoxGeometry(BLD_W + 0.4, 0.4, BLD_D + 0.4), trim)
@@ -535,6 +599,66 @@ async function main() {
     // 门前铺装也参与踩地高度：不再出现人从水泥板上面穿过去、落回草地
     world.stepPads = world.stepPads || []
     world.stepPads.push({ x: siteX, z: zFront + 3.5, hx: 6.0, hz: 3.5, cos: 1, sin: 0, top: pathY })
+
+    /* ---------- 连接真实教学楼 B 的连廊 ---------- */
+    // 实测：OSM 教学楼 B 北缘在 z=-148.4，入口翼背墙在 z=-130.1，
+    // 两者平行、间距约 18.3m，没有穿插；这里用一段玻璃连廊把背墙和 B 栋接起来。
+    const linkStart = zBack - 1.25
+    const linkEnd = -148.85
+    const linkLen = linkStart - linkEnd
+    const linkCz = (linkStart + linkEnd) / 2
+    const linkFloorY = Math.max(heightAt(siteX, linkStart), heightAt(siteX, linkEnd)) + 0.04
+    const linkRoofY = linkFloorY + 3.05
+
+    // 翼楼出口到连廊地面之间的三步台阶
+    const stepRise = (linkFloorY - siteY) / 3
+    for (let i = 0; i < 3; i++) {
+      const top = siteY + stepRise * (i + 1)
+      const step = new THREE.Mesh(new THREE.BoxGeometry(linkW, top - (siteY - 0.16), 0.4), tile)
+      step.position.set(siteX, (top + siteY - 0.16) / 2, zBack - 0.34 - i * 0.4)
+      step.receiveShadow = true
+      scene.add(step)
+    }
+
+    const linkFloor = new THREE.Mesh(new THREE.BoxGeometry(linkW, 0.14, linkLen), tile)
+    linkFloor.position.set(siteX, linkFloorY - 0.07, linkCz)
+    linkFloor.receiveShadow = true
+    scene.add(linkFloor)
+
+    // 玻璃侧墙 + 立柱 + 屋顶，屋顶与 B 栋雨棚同高，形成连续的室内外过渡
+    for (const sx of [-1, 1]) {
+      const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.75, linkLen), glass)
+      sideGlass.position.set(siteX + sx * (linkW / 2 - 0.03), linkFloorY + 1.38, linkCz)
+      scene.add(sideGlass)
+      for (const zz of [linkStart - 2.2, linkCz, linkEnd + 2.2]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, linkRoofY - linkFloorY, 0.14), trim)
+        post.position.set(siteX + sx * (linkW / 2 - 0.08), (linkRoofY + linkFloorY) / 2, zz)
+        post.castShadow = true
+        scene.add(post)
+      }
+    }
+    const linkRoof = new THREE.Mesh(new THREE.BoxGeometry(linkW + 0.5, 0.14, linkLen + 0.3), glass)
+    linkRoof.position.set(siteX, linkRoofY, linkCz)
+    linkRoof.castShadow = true
+    scene.add(linkRoof)
+    for (const sx of [-1, 1]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, linkLen + 0.3), trim)
+      edge.position.set(siteX + sx * (linkW / 2 + 0.18), linkRoofY - 0.02, linkCz)
+      scene.add(edge)
+    }
+    // 连廊尽头的门洞框，明确“从这里进入 B 栋”
+    const portalZ = linkEnd + 0.1
+    for (const sx of [-1, 1]) {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 0.22), trim)
+      jamb.position.set(siteX + sx * 1.72, linkFloorY + 1.4, portalZ)
+      scene.add(jamb)
+    }
+    const portalTop = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.18, 0.22), trim)
+    portalTop.position.set(siteX, linkFloorY + 2.8, portalZ)
+    scene.add(portalTop)
+    const portalGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 2.65), glass)
+    portalGlass.position.set(siteX, linkFloorY + 1.4, portalZ + 0.02)
+    scene.add(portalGlass)
 
     /* ---------- 走廊内部 ---------- */
     // 地板 / 天花
@@ -687,6 +811,11 @@ async function main() {
     world.zones.outdoor.extraColliders.push({
       min: new THREE.Vector3(siteX - BLD_W / 2, 0, zBack),
       max: new THREE.Vector3(siteX + BLD_W / 2, BLD_FH, zFront)
+    })
+    // 连廊是封闭建筑，不能从楼后穿过去
+    world.zones.outdoor.extraColliders.push({
+      min: new THREE.Vector3(siteX - linkW / 2, 0, linkEnd),
+      max: new THREE.Vector3(siteX + linkW / 2, linkRoofY, zBack)
     })
   }
 
