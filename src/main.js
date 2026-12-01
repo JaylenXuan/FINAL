@@ -77,7 +77,9 @@ async function main() {
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.04
+  renderer.toneMappingExposure = 0.98
+  // 开发构建暴露渲染器，方便控制台测 draw calls / 帧时间
+  if (import.meta.env.DEV) window.__TA_RENDERER__ = renderer
   const appEl = document.getElementById('app')
   appEl.appendChild(renderer.domElement)
 
@@ -96,30 +98,32 @@ async function main() {
   const sky = createSky(scene, renderer)
   if (sky.envMap) {
     scene.environment = sky.envMap
-    scene.environmentIntensity = 0.65
+    scene.environmentIntensity = 0.42
   }
 
-  const camera = new THREE.PerspectiveCamera(useCampus ? 58 : 50, window.innerWidth / window.innerHeight, 0.1, 4200)
+  const camera = new THREE.PerspectiveCamera(useCampus ? 58 : 50, window.innerWidth / window.innerHeight, 0.25, 4200)
 
   // 午后偏暖的阳光：方向与天空里的太阳一致，影子才会跟光晕对得上
-  const hemi = new THREE.HemisphereLight(0xc9ddf2, 0x7a7a66, 0.55)
+  const hemi = new THREE.HemisphereLight(0xc9ddf2, 0x7a7a66, 0.32)
   scene.add(hemi)
   // 室内靠方向光进不来（天花板挡住），补一盏弱环境光，正式布光归 A
-  scene.add(new THREE.AmbientLight(0xffffff, 0.22))
-  const sun = new THREE.DirectionalLight(0xffe0b6, 2.7)
+  scene.add(new THREE.AmbientLight(0xffffff, 0.04))
+  const sun = new THREE.DirectionalLight(0xffe0b6, 2.35)
   const SUN_DIST = useCampus ? 260 : 40
   const SUN_OFFSET = sky.sunDir.clone().multiplyScalar(SUN_DIST)
   sun.position.copy(SUN_OFFSET)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  // 校园模式：阴影窗跟着玩家走（±200m，约 0.2m/texel），
-  // 否则 1.7km 的校区要么糊成一片，要么一大片落在阴影视锥外被当成全黑
-  const s = useCampus ? 200 : 26
+  // 校园模式：阴影窗跟着玩家走（±75m，约 0.07m/texel），
+  // 范围收窄后近景门窗/树影更锐；远处不投影也不会整片发黑
+  const s = useCampus ? 75 : 26
   sun.shadow.camera.left = -s
   sun.shadow.camera.right = s
   sun.shadow.camera.top = s
   sun.shadow.camera.bottom = -s
-  sun.shadow.camera.far = useCampus ? 900 : 120
+  sun.shadow.camera.near = 1
+  // 太阳在 260m 外，far 必须盖住这段距离，否则阴影整个消失
+  sun.shadow.camera.far = useCampus ? 600 : 120
   sun.shadow.bias = useCampus ? -0.0004 : -0.0007
   sun.shadow.normalBias = 0.03
   // 改过 left/right/top/bottom 必须重算投影矩阵，否则阴影视锥还是默认的 ±5m

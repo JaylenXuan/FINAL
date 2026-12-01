@@ -2,6 +2,18 @@
 
 > 规则：只追加，不改别人的行；改 schema 必须先在这里写一条，等两人确认后再动代码。
 
+## Render · 2026-12-01（内容侧）
+
+按“真实感”方案做的第一轮参数收口，只动光照/阴影/相机，不改几何：
+
+- ACES 保留，`toneMappingExposure` 1.04 → **0.98**
+- `scene.environmentIntensity` 0.65 → **0.42**
+- HemisphereLight 0.55 → **0.32**；AmbientLight 0.22 → **0.04**；DirectionalLight 2.7 → **2.35**
+- 方向光阴影正交范围 ±200m → **±75m**，texel 密度约 0.2m → 0.07m；`near=1`
+- 阴影 `far` 定 **600**（不是方案里的 250）：太阳在 260m 外，250 会把整个场景挡在阴影视锥外，阴影直接消失
+- 相机 `near` 0.1 → **0.25**，`far` 保持 4200，避免裁掉远处 OSM 建筑
+- DEV 构建暴露 `window.__TA_RENDERER__`，方便控制台测 draw calls / p95
+
 ## UI · 2026-11-26（内容侧）
 
 像素风手机（GTA 风格，右下常驻，Tab 开关）：
