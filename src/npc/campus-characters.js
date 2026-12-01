@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { heightAt } from '../campus/world/terrain.js'
 
 /**
@@ -11,11 +12,11 @@ import { heightAt } from '../campus/world/terrain.js'
  * 室外沿路线行走，教室内坐在课桌椅上，靠近按 E 可以聊天。
  */
 
-const SPHERE = new THREE.SphereGeometry(1, 14, 10)
-const CAPSULE = new THREE.CapsuleGeometry(1, 1, 4, 8)
-const CONE = new THREE.ConeGeometry(1, 1, 8)
-const BOX = new THREE.BoxGeometry(1, 1, 1)
-const CYL = new THREE.CylinderGeometry(1, 1, 1, 10)
+const SPHERE = new THREE.SphereGeometry(1, 30, 20)
+const CAPSULE = new THREE.CapsuleGeometry(1, 1, 8, 16)
+const CONE = new THREE.ConeGeometry(1, 1, 18)
+const BOX = new RoundedBoxGeometry(1, 1, 1, 3, 0.12)
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 20)
 
 const mats = new Map()
 function mat(color, metalness = 0.02, roughness = 0.82) {
@@ -27,7 +28,7 @@ function mat(color, metalness = 0.02, roughness = 0.82) {
         color,
         metalness,
         roughness,
-        flatShading: true
+        flatShading: false
       })
     )
   }
@@ -66,20 +67,22 @@ function box(parent, color, x, y, z, sx, sy, sz, opts = {}) {
  * 合并后每个站立角色仍是 5 个可动节点（身体/左右手/左右腿），坐姿角色 1 个。 */
 const MERGED_MATERIAL = new THREE.MeshStandardMaterial({
   vertexColors: true,
-  flatShading: true,
-  roughness: 0.82,
+  flatShading: false,
+  roughness: 0.72,
   metalness: 0.02,
   side: THREE.DoubleSide
 })
 
 function mergeNode(parent) {
-  const meshes = parent.children.filter((c) => c.isMesh)
+  const meshes = parent.children.filter((c) => c.isMesh && !c.userData.noMerge)
   if (meshes.length < 2) return
   parent.updateMatrixWorld(true)
   const parentInv = new THREE.Matrix4().copy(parent.matrixWorld).invert()
   const geos = []
   for (const m of meshes) {
-    const g = m.geometry.clone()
+    let g = m.geometry.clone()
+    if (g.index) g = g.toNonIndexed()
+    g.clearGroups()
     m.updateMatrixWorld(true)
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(parentInv, m.matrixWorld))
     const count = g.attributes.position.count
@@ -108,10 +111,12 @@ function mergeSeatedFigure(root, body) {
   const geos = []
   const meshes = []
   root.traverse((o) => {
-    if (o.isMesh) meshes.push(o)
+    if (o.isMesh && !o.userData.noMerge) meshes.push(o)
   })
   for (const m of meshes) {
-    const g = m.geometry.clone()
+    let g = m.geometry.clone()
+    if (g.index) g = g.toNonIndexed()
+    g.clearGroups()
     m.updateMatrixWorld(true)
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(parentInv, m.matrixWorld))
     const count = g.attributes.position.count
@@ -132,6 +137,173 @@ function mergeSeatedFigure(root, body) {
   mesh.castShadow = true
   mesh.receiveShadow = true
   body.add(mesh)
+}
+
+/* ------------------------------------------------------------------ */
+/* 脸和名牌：给基础体块加一点表情，远看也能认出是谁                    */
+/* ------------------------------------------------------------------ */
+
+const faceTextures = new Map()
+function faceTexture(d) {
+  if (faceTextures.has(d.id)) return faceTextures.get(d.id)
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 256
+  const g = c.getContext('2d')
+  const hex = (n) => '#' + n.toString(16).padStart(6, '0')
+  const ell = (x, y, rx, ry, fill) => {
+    g.beginPath()
+    g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
+    g.fillStyle = fill
+    g.fill()
+  }
+
+  if (d.id === 'ultraman') {
+    // 迪迦：棱角眼 + 额头红晶，不画人类嘴
+    for (const side of [-1, 1]) {
+      g.save()
+      g.translate(128 + side * 43, 104)
+      g.rotate(side * 0.24)
+      g.beginPath()
+      g.moveTo(-27, -8)
+      g.quadraticCurveTo(0, -22, 27, -4)
+      g.lineTo(17, 17)
+      g.quadraticCurveTo(0, 25, -17, 17)
+      g.closePath()
+      g.fillStyle = hex(d.eye)
+      g.fill()
+      g.strokeStyle = 'rgba(70,56,30,.55)'
+      g.lineWidth = 3
+      g.stroke()
+      g.restore()
+    }
+    g.beginPath()
+    g.moveTo(128, 36)
+    g.lineTo(143, 58)
+    g.lineTo(128, 72)
+    g.lineTo(113, 58)
+    g.closePath()
+    g.fillStyle = '#d73732'
+    g.fill()
+  } else {
+    const eyeX = [82, 174]
+    const eyeY = 108
+    for (const x of eyeX) {
+      ell(x, eyeY, 27, 32, '#fffdf7')
+      ell(x + 1, eyeY + 2, 17, 23, hex(d.iris))
+      ell(x + 2, eyeY + 2, 8, 14, '#171417')
+      ell(x - 5, eyeY - 9, 6, 8, 'rgba(255,255,255,.9)')
+    }
+    if (d.id === 'bull' || d.id === 'hippo') {
+      g.strokeStyle = '#5b3a20'
+      g.lineWidth = 8
+      g.lineCap = 'round'
+      for (const [x, s] of [[82, -1], [174, 1]]) {
+        g.beginPath()
+        g.moveTo(x - 23, 70)
+        g.quadraticCurveTo(x, 60, x + 23 * s, 70)
+        g.stroke()
+      }
+    }
+    if (d.id === 'pighero') {
+      // 红色眼罩
+      g.fillStyle = 'rgba(190,42,54,.9)'
+      g.beginPath()
+      g.moveTo(35, 74)
+      g.quadraticCurveTo(128, 46, 221, 74)
+      g.lineTo(211, 130)
+      g.quadraticCurveTo(128, 114, 45, 130)
+      g.closePath()
+      g.fill()
+    }
+    // 鼻子/嘴：二维表情只负责神态，立体口鼻仍保留
+    if (d.id === 'pighero') {
+      ell(128, 164, 38, 26, '#ffb6c8')
+      ell(113, 163, 6, 10, '#8f3b4b')
+      ell(143, 163, 6, 10, '#8f3b4b')
+    } else if (d.id !== 'blob') {
+      ell(128, 155, d.id === 'hippo' ? 30 : 23, d.id === 'hippo' ? 18 : 16, hex(d.nose))
+    }
+    g.strokeStyle = '#4a2d25'
+    g.lineWidth = 5
+    g.lineCap = 'round'
+    g.beginPath()
+    g.moveTo(103, 188)
+    g.quadraticCurveTo(128, 204, 153, 188)
+    g.stroke()
+    if (d.id === 'kangaroo' || d.id === 'pighero') {
+      g.fillStyle = 'rgba(255,150,150,.22)'
+      ell(54, 155, 16, 10, g.fillStyle)
+      ell(202, 155, 16, 10, g.fillStyle)
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  faceTextures.set(d.id, tex)
+  return tex
+}
+
+function addFace(body, d, headY, headZ = 0) {
+  const material = new THREE.MeshBasicMaterial({
+    map: faceTexture(d),
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    side: THREE.DoubleSide
+  })
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.48), material)
+  mesh.position.set(0, headY + 0.01, headZ + 0.318)
+  mesh.renderOrder = 3
+  mesh.userData.noMerge = true
+  body.add(mesh)
+  return mesh
+}
+
+const labelTextures = new Map()
+function labelTexture(text) {
+  if (labelTextures.has(text)) return labelTextures.get(text)
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 112
+  const g = c.getContext('2d')
+  g.clearRect(0, 0, c.width, c.height)
+  g.fillStyle = 'rgba(18,22,28,.72)'
+  g.beginPath()
+  g.roundRect(18, 18, 476, 76, 28)
+  g.fill()
+  g.strokeStyle = 'rgba(255,208,130,.8)'
+  g.lineWidth = 3
+  g.stroke()
+  g.font = 'bold 48px "Microsoft YaHei", "Noto Sans SC", sans-serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillStyle = '#fff4dc'
+  g.fillText(text, 256, 58)
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  labelTextures.set(text, tex)
+  return tex
+}
+
+function addLabel(root, text, y) {
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: labelTexture(text),
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false
+    })
+  )
+  sprite.position.set(0, y, 0)
+  sprite.scale.set(1.15, 0.26, 1)
+  sprite.renderOrder = 4
+  sprite.userData.noMerge = true
+  root.add(sprite)
+  return sprite
 }
 
 /* ------------------------------------------------------------------ */
@@ -287,11 +459,11 @@ const DEFS = [
     id: 'ultraman',
     name: '迪迦',
     en: 'Tiga',
-    body: 0xd8dde6,
-    belly: 0xeef1f6,
-    head: 0xc9d7e5,
-    limbs: 0xc4cbd7,
-    foot: 0x8f9aac,
+    body: 0xd6dde7,
+    belly: 0xf4f6f9,
+    head: 0xe2e7ee,
+    limbs: 0xc3cbd7,
+    foot: 0xd3342e,
     muzzle: 0xd9e2ef,
     nose: 0x6e7990,
     eye: 0xfff2a6,
@@ -416,8 +588,7 @@ function buildFigure(id, { seated = false } = {}) {
   cap(body, d.head, 0, headY - 0.25, 0, 0.15, 0.08, 0.14)
   sphere(body, d.head, 0, headY, 0, 0.31, 0.29, 0.3)
 
-  const eyesHeadZ = 0
-  if (d.id !== 'ultraman') addEyes(body, d, headY, eyesHeadZ)
+  addFace(body, d, headY)
 
   const { armL, armR } = addArms(root, d, seated)
   const legs = seated ? { legL: null, legR: null } : addStandingLegs(root, d)
@@ -433,6 +604,10 @@ function buildFigure(id, { seated = false } = {}) {
     // 大脚和粗尾巴，袋鼠的辨识度
     for (const side of [-1, 1]) sphere(body, d.foot, side * 0.16, 0.05, 0.13, 0.19, 0.09, 0.29)
     cap(body, d.body, 0, 0.65, -0.38, 0.18, 0.34, 0.15, { rx: 1.05 })
+    // 粉色内耳、黑鼻头和招牌门牙
+    for (const side of [-1, 1]) sphere(body, 0xf0a6b4, side * 0.16, headY + 0.5, 0.035, 0.035, 0.145, 0.025)
+    sphere(body, 0x2b2018, 0, headY - 0.05, 0.315, 0.075, 0.045, 0.03)
+    for (const side of [-1, 1]) box(body, 0xfbf4e4, side * 0.055, headY - 0.17, 0.325, 0.07, 0.085, 0.028)
   } else if (d.id === 'dino') {
     for (let i = 0; i < 4; i++) {
       cone(body, d.belly, 0, headY + 0.3 - i * 0.16, -0.1 - i * 0.12, 0.075, 0.2, 0.075, { rx: -0.2 })
@@ -450,8 +625,8 @@ function buildFigure(id, { seated = false } = {}) {
     sphere(body, d.nose, 0, headY - 0.085, 0.45, 0.09, 0.06, 0.04)
     for (const side of [-1, 1]) sphere(body, d.head, side * 0.22, headY + 0.2, -0.02, 0.075, 0.09, 0.045)
     cone(body, d.belly, 0, headY + 0.35, -0.02, 0.06, 0.13, 0.06)
-    // 橙色短裤
-    box(body, 0xe77e22, 0, torsoY - 0.35, 0.02, 0.48, 0.18, 0.38)
+    // 橙色短裤（包住胯部前沿，避免藏进肚皮）
+    box(body, 0xe77e22, 0, torsoY - 0.34, 0.06, 0.52, 0.2, 0.48)
   } else if (d.id === 'bull') {
     for (const side of [-1, 1]) {
       cone(body, 0xf0d8a2, side * 0.3, headY + 0.32, 0.02, 0.095, 0.36, 0.095, { rz: side * 0.58, rx: 0.15 })
@@ -482,21 +657,31 @@ function buildFigure(id, { seated = false } = {}) {
   } else if (d.id === 'bearA' || d.id === 'bearB') {
     addEars(body, d, headY)
     addMuzzle(body, d, headY)
-    // 熊大戴一条红围巾，熊二戴黄色围巾
-    box(body, d.id === 'bearA' ? 0xd54836 : 0xe4b73a, 0, torsoY + 0.34, 0.02, 0.44, 0.09, 0.35)
+    // 熊大戴一条红围巾，熊二戴黄色围巾（放到胸前，避免被身体球吞掉）
+    box(body, d.id === 'bearA' ? 0xd54836 : 0xe4b73a, 0, torsoY + 0.3, 0.24, 0.5, 0.1, 0.16)
+    box(body, d.id === 'bearA' ? 0xd54836 : 0xe4b73a, 0.12, torsoY + 0.18, 0.28, 0.12, 0.24, 0.08)
     for (const side of [-1, 1]) sphere(body, d.foot, side * 0.14, 0.045, 0.12, 0.16, 0.075, 0.2)
   } else if (d.id === 'ultraman') {
-    // 银色身体 + 红色胸甲 / 手臂、蓝色腿、头部鳍
-    box(body, 0xd43b32, 0, torsoY + 0.02, 0.22, 0.42, 0.34, 0.1, { material: mat(0xd43b32, 0.3, 0.35) })
-    box(body, 0x2f6fb3, 0, torsoY - 0.3, 0.16, 0.4, 0.2, 0.16)
+    // 迪迦：银色身体，红色胸甲 V 字、肩甲，蓝色腿环，红色靴子，额头鳍
+    const armor = mat(0xd43b32, 0.35, 0.3)
+    box(body, 0xd43b32, -0.32, torsoY + 0.3, 0.01, 0.19, 0.075, 0.24, { rz: -0.18, material: armor })
+    box(body, 0xd43b32, 0.32, torsoY + 0.3, 0.01, 0.19, 0.075, 0.24, { rz: 0.18, material: armor })
     for (const side of [-1, 1]) {
-      box(body, 0xd43b32, side * 0.2, torsoY, 0.22, 0.12, 0.28, 0.08)
-      sphere(body, 0xffec8c, side * 0.115, headY + 0.06, 0.26, 0.07, 0.085, 0.05)
-      sphere(body, 0x3b2a17, side * 0.115, headY + 0.06, 0.305, 0.025, 0.03, 0.02)
+      box(body, 0xd43b32, side * 0.1, torsoY + 0.05, 0.285, 0.09, 0.31, 0.055, {
+        rz: side * 0.42,
+        material: armor
+      })
+      box(body, 0x2f6fb3, side * 0.18, torsoY - 0.3, 0.185, 0.11, 0.23, 0.05)
+      sphere(body, 0xd43b32, side * 0.16, 0.05, 0.12, 0.17, 0.085, 0.22)
     }
-    cone(body, 0xd43b32, 0, headY + 0.36, -0.02, 0.075, 0.22, 0.055, { rx: 0.05 })
-    cap(body, 0x8e9bb0, 0, headY - 0.2, 0, 0.16, 0.06, 0.13)
-    for (const side of [-1, 1]) sphere(body, 0xd43b32, side * 0.15, 0.045, 0.12, 0.16, 0.075, 0.2)
+    // 胸口的彩色计时器
+    sphere(body, 0xffe36a, 0, torsoY + 0.08, 0.315, 0.045, 0.06, 0.025)
+    // 额头冠鳍，向后上方延伸
+    cone(body, 0xd43b32, 0, headY + 0.3, -0.1, 0.04, 0.34, 0.2, {
+      rx: -0.42,
+      material: armor
+    })
+    cap(body, 0x8e9bb0, 0, headY - 0.22, 0, 0.15, 0.06, 0.12)
   }
 
   // 站立/坐姿统一的轻微头身修饰
@@ -514,6 +699,8 @@ function buildFigure(id, { seated = false } = {}) {
     mergeNode(legs.legR)
   }
 
+  const label = addLabel(root, d.name, seated ? 1.72 : 2.22)
+
   return {
     root,
     body,
@@ -522,6 +709,7 @@ function buildFigure(id, { seated = false } = {}) {
     armR,
     legL: legs.legL || null,
     legR: legs.legR || null,
+    label,
     seated,
     def: d,
     phase: 0
@@ -532,23 +720,15 @@ function buildFigure(id, { seated = false } = {}) {
 /* 控制器                                                              */
 /* ------------------------------------------------------------------ */
 
-function makeLoop(cx, cz, rx, rz, n = 14) {
-  const pts = []
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2
-    pts.push([cx + Math.cos(a) * rx, cz + Math.sin(a) * rz])
-  }
-  return pts
-}
-
-function loopLength(pts) {
+function makePath(points) {
   let total = 0
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i]
-    const b = pts[(i + 1) % pts.length]
-    total += Math.hypot(b[0] - a[0], b[1] - a[1])
+  for (let i = 0; i < points.length - 1; i++) {
+    total += Math.hypot(
+      points[i + 1][0] - points[i][0],
+      points[i + 1][1] - points[i][1]
+    )
   }
-  return total
+  return { points, total: Math.max(total, 0.01) }
 }
 
 // 教室内坐在椅子上的角色：位置对应各教室已有课桌的椅子（桌椅由 props.js 的 desk 生成）
@@ -587,44 +767,102 @@ export class CampusCharacters {
     this.elapsed = 0
 
     this.campus = world.anchors.get('a_campus')
-    this.routeA = makeLoop(
-      this.campus?.pos.x ?? -414,
-      this.campus?.pos.z ?? -109,
-      11,
-      8,
-      16
-    )
     const ce = classEntrance?.pos
-    this.routeB = ce
-      ? makeLoop(ce.x, ce.z - 3.8, 6.6, 2.2, 12)
-      : makeLoop(-141.7, -117, 7, 2.5, 12)
+    // 沿校园道路的折线，不是围着门口绕圈；角色走到端点会掉头。
+    this.routes = [
+      makePath([
+        [-198, -117],
+        [-176, -116],
+        [-154, -116],
+        [-132, -116],
+        [-108, -118]
+      ]),
+      makePath([
+        [-112, -128],
+        [-102, -139],
+        [-93, -151],
+        [-86, -163],
+        [-80, -174]
+      ]),
+      makePath([
+        [-250, -101],
+        [-222, -103],
+        [-194, -106],
+        [-168, -109],
+        [-146, -112],
+        [-124, -116]
+      ]),
+      makePath([
+        [-470, -98],
+        [-438, -100],
+        [-405, -104],
+        [-372, -108],
+        [-340, -112]
+      ]),
+      ce
+        ? makePath([
+            [ce.x - 72, ce.z + 5],
+            [ce.x - 49, ce.z + 4],
+            [ce.x - 26, ce.z + 2],
+            [ce.x - 3, ce.z + 0],
+            [ce.x + 22, ce.z - 1]
+          ])
+        : makePath([
+            [-230, -110],
+            [-200, -108],
+            [-170, -106],
+            [-140, -108]
+          ])
+    ]
 
     this._buildWalkers()
     this._buildSeated()
   }
 
   _buildWalkers() {
-    // 同学给的 5 个形象优先放在教学楼 B 门口，开局就能看到；网上灵感角色放在校园中心
-    const routes = [this.routeB, this.routeB, this.routeB, this.routeB, this.routeB, this.routeA, this.routeA, this.routeA, this.routeA]
-    DEFS.forEach((def, i) => {
-      const model = buildFigure(def.id, { seated: false })
-      model.root.scale.setScalar(WALK_SCALE[def.id] ?? 1)
-      const route = routes[i] || this.routeB
-      const walker = {
-        ...model,
-        id: def.id,
-        def,
-        route,
-        loopLen: loopLength(route),
-        progress: i / DEFS.length,
-        speed: 0.7 + (i % 4) * 0.09,
-        walkPhase: i * 0.9,
-        root: model.root
+    // 同一个人物放多份，沿几条真实道路来回走，而不是围着出生点绕小圈。
+    // 教学楼 B 正面 / 东侧 / 北侧都有，校园中心也有一组，开局和去教室路上都能遇到。
+    const plan = [
+      ['kangaroo', 3, [0, 2, 3]],
+      ['dino', 3, [0, 4, 3]],
+      ['blob', 3, [0, 2, 3]],
+      ['hippo', 3, [2, 0, 3]],
+      ['bull', 3, [0, 4, 3]],
+      ['pighero', 2, [0, 4]],
+      ['bearA', 2, [0, 4]],
+      ['bearB', 2, [0, 4]],
+      ['ultraman', 2, [0, 4]]
+    ]
+    const onlineOrder = ['pighero', 'bearA', 'bearB', 'ultraman']
+    let serial = 0
+    for (const [id, count, routeIds] of plan) {
+      const def = DEF_BY_ID.get(id)
+      for (let copy = 0; copy < count; copy++) {
+        const model = buildFigure(id, { seated: false })
+        model.root.scale.setScalar((WALK_SCALE[id] ?? 1) * 0.94)
+        const route = this.routes[routeIds[copy % routeIds.length]] || this.routes[0]
+        // 网上角色第一只放到 B 楼正门前、玩家出生点附近，保证开局就能看见并找到
+        const showNearStart = onlineOrder.includes(id) && copy === 0
+        const walker = {
+          ...model,
+          id,
+          def,
+          path: route,
+          progress: showNearStart
+            ? 0.565 + onlineOrder.indexOf(id) * 0.045
+            : (serial * 0.173 + copy * 0.11 + 0.04) % 1,
+          dir: (serial + copy) % 2 ? -1 : 1,
+          lane: ((serial % 3) - 1) * 0.72,
+          speed: 0.58 + ((serial * 7) % 5) * 0.055,
+          walkPhase: serial * 0.9,
+          root: model.root
+        }
+        this.scene.add(walker.root)
+        this._placeWalker(walker)
+        this.walkers.push(walker)
+        serial++
       }
-      this.scene.add(walker.root)
-      this._placeWalker(walker)
-      this.walkers.push(walker)
-    })
+    }
   }
 
   _buildSeated() {
@@ -650,20 +888,27 @@ export class CampusCharacters {
   }
 
   _placeWalker(w) {
-    const n = w.route.length
-    const t = ((w.progress % 1) + 1) % 1
-    const f = t * n
-    const i = Math.floor(f)
+    const points = w.path.points
+    const n = points.length
+    const t = Math.max(0, Math.min(1, w.progress))
+    const f = t * (n - 1)
+    const i = Math.min(n - 2, Math.floor(f))
     const frac = f - i
-    const a = w.route[i % n]
-    const b = w.route[(i + 1) % n]
-    const x = a[0] + (b[0] - a[0]) * frac
-    const z = a[1] + (b[1] - a[1]) * frac
+    const a = points[i]
+    const b = points[i + 1]
+    let dx = b[0] - a[0]
+    let dz = b[1] - a[1]
+    const len = Math.hypot(dx, dz) || 1
+    dx /= len
+    dz /= len
+    // 平行站位：让同一条路上的多个人错开，不叠成一坨
+    const lane = w.lane || 0
+    const x = a[0] + (b[0] - a[0]) * frac - dz * lane
+    const z = a[1] + (b[1] - a[1]) * frac + dx * lane
     const y = heightAt(x, z)
-    w.root.position.set(x, y + 0.015, z)
-    const dx = b[0] - a[0]
-    const dz = b[1] - a[1]
-    w.root.rotation.y = Math.atan2(dx, dz)
+    w.root.position.set(x, y + 0.025, z)
+    const heading = Math.atan2(dx, dz) + (w.dir < 0 ? Math.PI : 0)
+    w.root.rotation.y = heading
   }
 
   _animateWalker(w, dt, moving) {
@@ -689,10 +934,23 @@ export class CampusCharacters {
     return this.canTalk
   }
 
+  _labelVisible(c) {
+    const dx = c.root.position.x - this.player.pos.x
+    const dz = c.root.position.z - this.player.pos.z
+    const d2 = dx * dx + dz * dz
+    return d2 > 6.25 && d2 < 900
+  }
+
   _syncVisibility() {
     const outdoor = this.player.zone === 'outdoor'
-    for (const w of this.walkers) w.root.visible = outdoor
-    for (const s of this.seated) s.root.visible = s.roomId === this.player.zone
+    for (const w of this.walkers) {
+      w.root.visible = outdoor
+      if (w.label) w.label.visible = outdoor && this._labelVisible(w)
+    }
+    for (const s of this.seated) {
+      s.root.visible = s.roomId === this.player.zone
+      if (s.label) s.label.visible = s.root.visible && this._labelVisible(s)
+    }
   }
 
   _findNearest() {
@@ -776,7 +1034,14 @@ export class CampusCharacters {
       for (const w of this.walkers) {
         const moving = !(this.talk === w)
         if (moving) {
-          w.progress = (w.progress + (w.speed * dt) / w.loopLen) % 1
+          w.progress += (w.dir * w.speed * dt) / w.path.total
+          if (w.progress >= 1) {
+            w.progress = 1
+            w.dir = -1
+          } else if (w.progress <= 0) {
+            w.progress = 0
+            w.dir = 1
+          }
           this._placeWalker(w)
         }
         this._animateWalker(w, dt, moving)
