@@ -36,6 +36,16 @@ async function main() {
   // 合并版只有「全校园 + 定制教室」一个世界；保留 useCampus 变量给光照/阴影分支
   const useCampus = true
 
+  // 冷启动分段计时：控制台读 window.__BOOT__
+  const bootT0 = performance.now()
+  window.__BOOT__ = []
+  const bootMark = (name, dur = null) =>
+    window.__BOOT__.push({
+      name,
+      t: +(performance.now() - bootT0).toFixed(0),
+      ...(dur != null ? { dur: +dur.toFixed(0) } : {})
+    })
+
   // 首屏门：DOM 先出，点/任意键后再露场景；即使 WebGL 起不来，第一眼也有东西
   const gateEl = document.getElementById('intro')
   const hasGate = !!(gateEl && gateEl.classList.contains('gate'))
@@ -58,6 +68,7 @@ async function main() {
   let campusData = await loadJSON('/data/campus-osm.json').catch(() => null)
   const campusFallback = campusData ? null : await loadJSON('/data/campus.json')
   const useCampusOsm = !!campusData
+  bootMark('json')
 
   // 题干/选项唯一内容源是 data/lines.json
   {
@@ -148,10 +159,14 @@ async function main() {
   let classEntrance = null
 
   if (useCampusOsm) {
+    const tCampus = performance.now()
     world = buildCampusOSM(campusData, scene)
+    bootMark('campus', performance.now() - tCampus)
     campusSource = 'osm'
   } else {
+    const tCampus = performance.now()
     world = buildCampus(campusFallback, scene)
+    bootMark('campus', performance.now() - tCampus)
     campusSource = 'blocks'
   }
 
@@ -1505,7 +1520,9 @@ async function main() {
   }
 
   renderer.info.reset()
+  const tRender = performance.now()
   renderer.render(scene, camera)
+  bootMark('firstRender', performance.now() - tRender)
   const bootEl = document.getElementById('boot')
   bootEl.classList.add('hide')
   setTimeout(() => bootEl.remove(), 600)

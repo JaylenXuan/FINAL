@@ -190,6 +190,7 @@ export class Classmates {
       this._seatVrm(vrm)
       this.vrmReady = true
       window.__PERF__?.push({ type: 'whale', dur: performance.now() - t0 })
+      window.__BOOT__?.push({ name: 'vrm', t: +performance.now().toFixed(0), dur: +(performance.now() - t0).toFixed(0) })
       console.info('[classmates] 鲸鱼娘 VRM 已加载')
     } catch (err) {
       window.__PERF__?.push({ type: 'whale-failed', dur: performance.now() - t0 })
