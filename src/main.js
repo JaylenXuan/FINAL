@@ -70,7 +70,7 @@ async function main() {
   /* ---------- 渲染基础 ---------- */
   // ?demoSafe=1：低负载模式，像素比压到 1、阴影降 1024，画质略降但帧率更稳
   const demoSafe = params.get('demoSafe') === '1'
-  const renderer = new THREE.WebGLRenderer({ antialias: !demoSafe })
+  const renderer = new THREE.WebGLRenderer({ antialias: !demoSafe, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, demoSafe ? 1 : 1.5))
   renderer.setSize(window.innerWidth, window.innerHeight)
   renderer.shadowMap.enabled = true
@@ -80,6 +80,9 @@ async function main() {
   renderer.shadowMap.needsUpdate = true
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.98
+  // r169 会在阴影 pass 之后、主场景之前自动 reset，导致 stats 漏掉阴影绘制；
+  // 关掉自动 reset，在每帧 render 前手动 reset，统计才是完整一帧
+  renderer.info.autoReset = false
   // 开发构建暴露渲染器，方便控制台测 draw calls / 帧时间
   if (import.meta.env.DEV) window.__TA_RENDERER__ = renderer
   const appEl = document.getElementById('app')
@@ -1221,6 +1224,7 @@ async function main() {
         )
         camera.lookAt(player.pos.x, player.pos.y + 0.95, player.pos.z)
       }
+      renderer.info.reset()
       renderer.render(scene, camera)
 
       if (params.get('dbg') === '1') {
@@ -1238,6 +1242,8 @@ async function main() {
         if (fpsAcc >= 0.5) {
           const info = renderer.info.render
           statsEl.textContent =
+            `gpu        ${gpuName}\n` +
+            `dpr        ${renderer.getPixelRatio().toFixed(2)}  shadow ${sun.shadow.mapSize.x}\n` +
             `draw call  ${info.calls}\n` +
             `triangles  ${(info.triangles / 1000).toFixed(1)}k\n` +
             `fps        ${(fpsFrames / fpsAcc).toFixed(0)}\n` +
@@ -1253,6 +1259,7 @@ async function main() {
 
   /* ---------- 性能读数（?stats=1）：draw call / 三角面 / fps ---------- */
   let statsEl = null
+  let gpuName = 'unknown'
   let fpsAcc = 0
   let fpsFrames = 0
   if (params.get('stats') === '1') {
@@ -1261,6 +1268,9 @@ async function main() {
       'position:fixed;right:10px;bottom:10px;padding:8px 12px;font:12px/1.5 ui-monospace,monospace;' +
       'color:#e9eef5;background:rgba(12,16,22,.72);border-radius:6px;white-space:pre;z-index:99;pointer-events:none'
     document.body.appendChild(statsEl)
+    const gl = renderer.getContext()
+    const ext = gl.getExtension('WEBGL_debug_renderer_info')
+    if (ext) gpuName = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
   }
 
   window.addEventListener('resize', () => {
@@ -1291,6 +1301,7 @@ async function main() {
     bus
   }
 
+  renderer.info.reset()
   renderer.render(scene, camera)
   const bootEl = document.getElementById('boot')
   bootEl.classList.add('hide')
