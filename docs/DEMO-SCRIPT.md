@@ -20,7 +20,7 @@
 |---|---|---|---|
 | 0:00 | 首屏 CAMPUS 标题卡 | 点一下进入 | "This is CUHK-Shenzhen, rebuilt from OpenStreetMap data." |
 | 0:10 | 龙站在教学楼 B 前，一个主入口，左上雷达 | 停 2 秒，让镜头站稳 | "One main entrance leads into the Teaching B corridor; eight classrooms open off it." |
-| 0:20 | 走进主入口、长走廊 | 按住 `W` 走进去 | "Teaching B has a real corridor, not a menu." |
+| 0:20 | 走进主入口、长走廊，门牌 01–08 | 按住 `W` 走进去 | "One entrance, one corridor, eight door plates. This is Teaching B." |
 | 0:50 | 01 班门口 | 按 `E` 进门 | "Room 01 is where the demo starts." |
 | 0:55 | 教室，眨眼醒来 | 不操作，等 2 秒 | "You fell asleep in class. This is how you wake up." |
 | 1:10 | 讲台后的老师点名，三选一 | 按 `3` 答对 | "The teacher behind the podium runs roll call. Only one of these is something Principal Xu actually said." |
