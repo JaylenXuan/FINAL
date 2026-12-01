@@ -44,9 +44,9 @@ export class Classmates {
     // 三个人的座位相对房间中心固定；换教室时整组搬过去。
     // 站位从左到右：鲸鱼娘、奶蛙、奶龙，后排也留一组视觉纵深。
     const defs = [
-      { id: 'cm_whale', name: '鲸鱼娘', line: 'CM_1', kind: 'vrm', pos: [-3.25, 0, -0.35] },
-      { id: 'cm_nailong', name: '奶龙', line: 'CM_2', kind: 'billboard', img: '/models/billboards/nailong.png', pos: [3.25, 0, -0.35] },
-      { id: 'cm_naiwa', name: '奶蛙', line: 'CM_3', kind: 'billboard', img: '/models/billboards/naiwa.png', pos: [1.65, 0, -1.25] }
+      { id: 'cm_whale', name: '鲸鱼娘', line: 'CM_1', lines: ['CM_1', 'CM_1B', 'CM_1C'], kind: 'vrm', pos: [-3.25, 0, -0.35] },
+      { id: 'cm_nailong', name: '奶龙', line: 'CM_2', lines: ['CM_2', 'CM_2B', 'CM_2C'], kind: 'billboard', img: '/models/billboards/nailong.png', pos: [3.25, 0, -0.35] },
+      { id: 'cm_naiwa', name: '奶蛙', line: 'CM_3', lines: ['CM_3', 'CM_3B', 'CM_3C'], kind: 'billboard', img: '/models/billboards/naiwa.png', pos: [1.65, 0, -1.25] }
     ]
     for (const d of defs) {
       const g = new THREE.Group()
@@ -242,7 +242,10 @@ export class Classmates {
     this.talkTimer = 5
     this._facePlayer(cm)
     this.audio.select()
-    this.ui.subtitle(this.lines[cm.line], 3)
+    const keys = cm.lines && cm.lines.length ? cm.lines : [cm.line]
+    const key = keys[cm.lineIndex % keys.length]
+    cm.lineIndex = ((cm.lineIndex || 0) + 1) % keys.length
+    this.ui.subtitle(this.lines[key], 3)
     this._bubble(`…`)
   }
 
