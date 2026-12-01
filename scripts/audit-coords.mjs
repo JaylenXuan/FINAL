@@ -47,7 +47,7 @@ function transformLon(x, y) {
   return ret
 }
 
-function gcj02ToWgs84(lat, lon) {
+function wgs84ToGcj02(lat, lon) {
   if (outOfChina(lat, lon)) return [lat, lon]
   let dLat = transformLat(lon - 105, lat - 35)
   let dLon = transformLon(lon - 105, lat - 35)
@@ -57,9 +57,23 @@ function gcj02ToWgs84(lat, lon) {
   const sqrtMagic = Math.sqrt(magic)
   dLat = (dLat * 180) / (((A * (1 - EE)) / (magic * sqrtMagic)) * PI)
   dLon = (dLon * 180) / ((A / sqrtMagic) * Math.cos(radLat) * PI)
-  const mgLat = lat + dLat
-  const mgLon = lon + dLon
-  return [lat * 2 - mgLat, lon * 2 - mgLon]
+  return [lat + dLat, lon + dLon]
+}
+
+// GCJ-02 没有官方逆算；用正算迭代逼近，比一次近似稳
+function gcj02ToWgs84(lat, lon) {
+  if (outOfChina(lat, lon)) return [lat, lon]
+  let wLat = lat
+  let wLon = lon
+  for (let i = 0; i < 8; i++) {
+    const [gLat, gLon] = wgs84ToGcj02(wLat, wLon)
+    const dLat = lat - gLat
+    const dLon = lon - gLon
+    wLat += dLat
+    wLon += dLon
+    if (Math.abs(dLat) < 1e-7 && Math.abs(dLon) < 1e-7) break
+  }
+  return [wLat, wLon]
 }
 
 function toLocal(lat, lon) {
@@ -133,7 +147,7 @@ function fmt(n, d = 2) {
   return Number(n).toFixed(d)
 }
 
-function run(points) {
+function run(points, fitCountArg = null) {
   const rows = []
   for (const p of points) {
     const b = findBuilding(p.name)
@@ -169,16 +183,20 @@ function run(points) {
   }
 
   if (rows.length >= 3) {
-    const fitRows = rows.slice(0, rows.length - 1)
-    const hold = rows[rows.length - 1]
+    const fitCount = Math.min(fitCountArg ?? rows.length - 1, rows.length - 1)
+    const fitRows = rows.slice(0, fitCount)
+    const holds = rows.slice(fitCount)
     const fit = fitSimilarity(
       fitRows.map((r) => ({ gx: r.game.x, gz: r.game.z, rx: r.ref.x, rz: r.ref.z }))
     )
     if (fit) {
-      console.log('\n相似变换拟合（前', fitRows.length, '点，留出最后一点验证）')
+      console.log(`\n相似变换拟合（前 ${fitRows.length} 点，${holds.length} 个留出点）`)
       console.log(`  scale=${fmt(fit.scale, 5)} rotation=${fmt(fit.rotationDeg, 3)}° tx=${fmt(fit.tx)} tz=${fmt(fit.tz)}`)
-      const t = applyFit(fit, hold.game.x, hold.game.z)
-      console.log(`  留出点 ${hold.name}: 拟合后 (${fmt(t.x)}, ${fmt(t.z)}) vs ref (${fmt(hold.ref.x)}, ${fmt(hold.ref.z)}) → 残差 ${fmt(Math.hypot(t.x - hold.ref.x, t.z - hold.ref.z))}m`)
+      for (const hold of holds) {
+        const t = applyFit(fit, hold.game.x, hold.game.z)
+        const holdRes = Math.hypot(t.x - hold.ref.x, t.z - hold.ref.z)
+        console.log(`  留出点 ${hold.name}: 拟合后 (${fmt(t.x)}, ${fmt(t.z)}) vs ref (${fmt(hold.ref.x)}, ${fmt(hold.ref.z)}) → 残差 ${fmt(holdRes)}m`)
+      }
     }
   }
 
@@ -200,7 +218,7 @@ if (arg === '--self-test') {
   run(pts)
 } else if (arg) {
   const input = JSON.parse(fs.readFileSync(path.resolve(arg), 'utf8'))
-  run(input.points || [])
+  run(input.points || [], input.fit ?? null)
 } else {
   console.log('用法：node scripts/audit-coords.mjs <points.json>  |  --self-test')
 }
