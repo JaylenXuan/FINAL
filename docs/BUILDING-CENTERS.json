@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "source": "OSM-derived local campus coordinates in FINAL/data/campus-osm.json",
+    "method": "polygon centroid (local meters) -> WGS84: lat = 22.6905 - z/111320, lon = 114.2115 + x/(111320*cos(22.6905 degrees))",
+    "crs": "local +X east, +Z south; polygon centroid in local meters",
+    "precision": "6 decimal places; derived from OSM/map geometry, expect roughly meter-level local accuracy, not survey GPS",
+    "generated": "2026-12-01"
+  },
+  "buildings": [
+    {
+      "name": "教学楼B",
+      "nameEn": "Teaching B",
+      "local": [-170.371, -174.182],
+      "lat": 22.692065,
+      "lon": 114.209841
+    },
+    {
+      "name": "图书馆",
+      "nameEn": "University Library",
+      "local": [-336.445, -197.203],
+      "lat": 22.692271,
+      "lon": 114.208224
+    },
+    {
+      "name": "行政楼",
+      "nameEn": "Administration Building",
+      "local": [-210.212, -290.91],
+      "lat": 22.693113,
+      "lon": 114.209453
+    },
+    {
+      "name": "教学楼C",
+      "nameEn": "Teaching C",
+      "local": [-215.628, -147.453],
+      "lat": 22.691825,
+      "lon": 114.2094
+    },
+    {
+      "name": "教学楼D",
+      "nameEn": "Teaching D",
+      "local": [-269.737, -84.202],
+      "lat": 22.691256,
+      "lon": 114.208874
+    },
+    {
+      "name": "体育馆",
+      "nameEn": "University Sports Hall",
+      "local": [-596.694, 286.591],
+      "lat": 22.687926,
+      "lon": 114.20569
+    }
+  ]
+}

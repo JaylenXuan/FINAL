@@ -44,9 +44,10 @@ export class Classmates {
     // 三个人的座位相对房间中心固定；换教室时整组搬过去。
     // 站位从左到右：鲸鱼娘、奶蛙、奶龙，后排也留一组视觉纵深。
     const defs = [
-      { id: 'cm_whale', name: '鲸鱼娘', line: 'CM_1', lines: ['CM_1', 'CM_1B', 'CM_1C'], kind: 'vrm', pos: [-3.25, 0, -0.35] },
-      { id: 'cm_nailong', name: '奶龙', line: 'CM_2', lines: ['CM_2', 'CM_2B', 'CM_2C'], kind: 'billboard', img: '/models/billboards/nailong.png', pos: [3.25, 0, -0.35] },
-      { id: 'cm_naiwa', name: '奶蛙', line: 'CM_3', lines: ['CM_3', 'CM_3B', 'CM_3C'], kind: 'billboard', img: '/models/billboards/naiwa.png', pos: [1.65, 0, -1.25] }
+      // baseRotY: 可选固定朝向（弧度）；默认 null，继续跟随玩家/镜头动态转向
+      { id: 'cm_whale', name: '鲸鱼娘', line: 'CM_1', lines: ['CM_1', 'CM_1B', 'CM_1C'], kind: 'vrm', pos: [-3.25, 0, -0.35], baseRotY: null },
+      { id: 'cm_nailong', name: '奶龙', line: 'CM_2', lines: ['CM_2', 'CM_2B', 'CM_2C'], kind: 'billboard', img: '/models/billboards/nailong.png', pos: [3.25, 0, -0.35], baseRotY: null },
+      { id: 'cm_naiwa', name: '奶蛙', line: 'CM_3', lines: ['CM_3', 'CM_3B', 'CM_3C'], kind: 'billboard', img: '/models/billboards/naiwa.png', pos: [1.65, 0, -1.25], baseRotY: null }
     ]
     for (const d of defs) {
       const g = new THREE.Group()
@@ -227,6 +228,10 @@ export class Classmates {
   _facePlayer(cm) {
     if (!cm.object) return
     // 只转人物本体，椅子和桌子保持不动
+    if (typeof cm.baseRotY === 'number') {
+      cm.object.rotation.y = cm.baseRotY
+      return
+    }
     const dx = this.player.pos.x - cm.group.position.x
     const dz = this.player.pos.z - cm.group.position.z
     cm.object.rotation.y = Math.atan2(dx, dz)
@@ -235,6 +240,10 @@ export class Classmates {
   _faceCamera(camera) {
     for (const cm of this.list) {
       if (!cm.object) continue
+      if (typeof cm.baseRotY === 'number') {
+        cm.object.rotation.y = cm.baseRotY
+        continue
+      }
       // 立牌和 VRM 都转向镜头；坐着也能看清脸
       cm.object.rotation.y =
         Math.atan2(camera.position.x - cm.group.position.x, camera.position.z - cm.group.position.z)

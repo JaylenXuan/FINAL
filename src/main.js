@@ -49,11 +49,21 @@ async function main() {
   // 首屏门：DOM 先出，点/任意键后再露场景；即使 WebGL 起不来，第一眼也有东西
   const gateEl = document.getElementById('intro')
   const hasGate = !!(gateEl && gateEl.classList.contains('gate'))
+  const gateOpenHooks = []
+  let gateOpen = false
+  const onGateOpen = (fn) => {
+    if (!hasGate || gateOpen) fn()
+    else gateOpenHooks.push(fn)
+  }
   if (hasGate) {
     const closeGate = () => {
+      if (gateOpen) return
+      gateOpen = true
       gateEl.classList.remove('show')
       gateEl.classList.add('hide')
       gateEl.style.pointerEvents = 'none'
+      bootMark('gateOpen')
+      for (const fn of gateOpenHooks.splice(0)) fn()
     }
     gateEl.addEventListener('click', closeGate, { once: true })
     window.addEventListener('keydown', closeGate, { once: true })
@@ -605,9 +615,11 @@ async function main() {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.fillText(text, cv.width / 2, 58)
-      ctx.font = '400 24px "Helvetica Neue", Arial, sans-serif'
-      ctx.fillStyle = 'rgba(255,206,120,.9)'
-      ctx.fillText(sub, cv.width / 2, 110)
+      if (sub) {
+        ctx.font = '400 24px "Helvetica Neue", Arial, sans-serif'
+        ctx.fillStyle = 'rgba(255,206,120,.9)'
+        ctx.fillText(sub, cv.width / 2, 110)
+      }
       const tex = new THREE.CanvasTexture(cv)
       tex.colorSpace = THREE.SRGBColorSpace
       return tex
@@ -755,8 +767,9 @@ async function main() {
       const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.84, 2.5, 0.04), glass)
       leaf.position.set(siteX + dx, siteY + 1.25, zFace + 0.06)
       scene.add(leaf)
-      // 门牌文案统一由 roomThemes.doorPlate 提供，编号顺序与 roomThemes 一致。
-      const [plateMain, plateSub] = (theme.doorPlate || `ROOM ${theme.code} · ${theme.nameEn.toUpperCase()}`).split(' · ')
+      // 门牌文案统一由 roomThemes.doorPlate 提供；缺失时退化为 ROOM 0N，保证任何一扇门都不空白
+      const plate = theme.doorPlate || `ROOM ${theme.code}`
+      const [plateMain, plateSub = ''] = plate.split(' · ')
       const sign = new THREE.Mesh(
         new THREE.PlaneGeometry(1.35, 0.36),
         new THREE.MeshBasicMaterial({
@@ -997,8 +1010,8 @@ async function main() {
     audio,
     lines
   })
-  // 开场后 1.2 秒就预加载 VRM，别等第一次进教室
-  setTimeout(() => classmates.preload(), 1200)
+  // 开场门打开后再预加载 VRM：避免和首屏门/首帧抢主线程，也别等第一次进教室
+  onGateOpen(() => setTimeout(() => classmates.preload(), 1200))
 
   // 校园 3D 卡通角色：室外在路上走，教室内坐在课桌椅前，靠近按 E 聊天
   const characters = new CampusCharacters({
