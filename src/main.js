@@ -1371,23 +1371,19 @@ async function main() {
       rig.update(realDt, player.pos, player.yaw)
       dust.update(realDt)
       minimap.update(player, camera)
+      // 阴影窗跟随：玩家每走 3m 平移一次窗口，保持近景 texel 密度
       if (player.pos.distanceToSquared(shadowAnchor) > 9) {
         shadowAnchor.copy(player.pos)
         if (useCampus) {
-          // 阴影窗跟随：位置与目标一起平移，方向不变
           sun.target.position.set(player.pos.x, 0, player.pos.z)
           sun.position.copy(sun.target.position).add(SUN_OFFSET)
           sun.target.updateMatrixWorld()
         }
-        // 玩家动过才重画阴影贴图（静态场景不必每帧重画）
-        renderer.shadowMap.needsUpdate = true
       }
-      // ?shadowMode=a|b：角色移动时逐帧重画同一张 shadow map，做 A/B 对比
-      if (shadowMode) {
-        const moved = player.pos.distanceToSquared(lastShadowPos) > 1e-4
-        if (moved) lastShadowPos.copy(player.pos)
-        if (moved || chaser.active) renderer.shadowMap.needsUpdate = true
-      }
+      // 角色一动就每帧重画 shadow map：修掉“影子追不上人”的延迟
+      const moved = player.pos.distanceToSquared(lastShadowPos) > 1e-4
+      if (moved) lastShadowPos.copy(player.pos)
+      if (moved || chaser.active) renderer.shadowMap.needsUpdate = true
       if (selfie) {
         const a = player.yaw + Math.PI + selfieAng
         camera.position.set(
