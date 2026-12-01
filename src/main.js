@@ -32,6 +32,7 @@ async function loadJSON(path) {
 
 async function main() {
   const params = new URLSearchParams(location.search)
+  const shadowMode = params.get('shadowMode')
   // 合并版只有「全校园 + 定制教室」一个世界；保留 useCampus 变量给光照/阴影分支
   const useCampus = true
 
@@ -152,6 +153,15 @@ async function main() {
   } else {
     world = buildCampus(campusFallback, scene)
     campusSource = 'blocks'
+  }
+
+  // ?shadowMode=a：关掉 OSM 建筑投影，只保留角色/近景动态影（A/B 测试用）
+  if (shadowMode === 'a') {
+    scene.traverse((o) => {
+      if (!o.isMesh || typeof o.name !== 'string' || !o.name.startsWith('osm_')) return
+      if (o.name === 'osm_pavement' || o.name === 'osm_green' || o.name === 'osm_ground') return
+      o.castShadow = false
+    })
   }
 
   // 定制教学楼B：放在 a_teach 标志旁的草地上，玩家从外面走到门口按 E 进教室
@@ -1259,6 +1269,7 @@ async function main() {
   /* ---------- 每帧逻辑 ---------- */
   const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4']
   const shadowAnchor = new THREE.Vector3(1e9, 0, 1e9)
+  const lastShadowPos = new THREE.Vector3(1e9, 0, 1e9)
   // R 复位回「当前世界的出生点」：旧切片是广场，校园是校园中心
   const resetAnchorId = classEntrance?.id || (useCampus ? world.anchorList[0].id : 'a_plaza')
 
@@ -1360,6 +1371,12 @@ async function main() {
         }
         // 玩家动过才重画阴影贴图（静态场景不必每帧重画）
         renderer.shadowMap.needsUpdate = true
+      }
+      // ?shadowMode=a|b：角色移动时逐帧重画同一张 shadow map，做 A/B 对比
+      if (shadowMode) {
+        const moved = player.pos.distanceToSquared(lastShadowPos) > 1e-4
+        if (moved) lastShadowPos.copy(player.pos)
+        if (moved || chaser.active) renderer.shadowMap.needsUpdate = true
       }
       if (selfie) {
         const a = player.yaw + Math.PI + selfieAng
