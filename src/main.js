@@ -203,6 +203,7 @@ async function main() {
       code: '01',
       nameEn: 'Homeroom 01',
       nameZh: '01 班教室',
+      doorPlate: 'ROOM 01 · HOMEROOM',
       accent: 0x3f6a52,
       light: 0xffe7c8,
       anchorX: -1.5,
@@ -214,6 +215,7 @@ async function main() {
       code: '02',
       nameEn: 'Exam Hall',
       nameZh: '02 考场',
+      doorPlate: 'ROOM 02 · EXAM HALL',
       accent: 0x58709e,
       light: 0xdfeafc,
       anchorX: -2.15,
@@ -228,6 +230,7 @@ async function main() {
       code: '03',
       nameEn: 'Student Club',
       nameZh: '03 社团活动室',
+      doorPlate: 'ROOM 03 · STUDENT CLUB',
       accent: 0x9a6044,
       light: 0xffd9ae,
       anchorX: -1.3,
@@ -239,6 +242,7 @@ async function main() {
       code: '04',
       nameEn: 'Science Lab',
       nameZh: '04 实验室',
+      doorPlate: 'ROOM 04 · SCIENCE LAB',
       accent: 0x3f8494,
       light: 0xc8f2ff,
       anchorX: -1.25,
@@ -250,6 +254,7 @@ async function main() {
       code: '05',
       nameEn: 'Quiet Study',
       nameZh: '05 自习室',
+      doorPlate: 'ROOM 05 · QUIET STUDY',
       accent: 0x7a6a4c,
       light: 0xfff0d2,
       anchorX: -2,
@@ -261,6 +266,7 @@ async function main() {
       code: '06',
       nameEn: 'Music Room',
       nameZh: '06 音乐室',
+      doorPlate: 'ROOM 06 · MUSIC ROOM',
       accent: 0x8a4a86,
       light: 0xffd2f2,
       anchorX: -1.5,
@@ -272,6 +278,7 @@ async function main() {
       code: '07',
       nameEn: 'Art Studio',
       nameZh: '07 美术室',
+      doorPlate: 'ROOM 07 · ART STUDIO',
       accent: 0xa07f45,
       light: 0xfff2c8,
       anchorX: -1.6,
@@ -283,6 +290,7 @@ async function main() {
       code: '08',
       nameEn: 'Meeting Room',
       nameZh: '08 会议室',
+      doorPlate: 'ROOM 08 · MEETING ROOM',
       accent: 0x4a6a8a,
       light: 0xd5e6ff,
       anchorX: -1.5,
@@ -732,10 +740,12 @@ async function main() {
       const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.84, 2.5, 0.04), glass)
       leaf.position.set(siteX + dx, siteY + 1.25, zFace + 0.06)
       scene.add(leaf)
+      // 门牌文案统一由 roomThemes.doorPlate 提供，编号顺序与 roomThemes 一致。
+      const [plateMain, plateSub] = (theme.doorPlate || `ROOM ${theme.code} · ${theme.nameEn.toUpperCase()}`).split(' · ')
       const sign = new THREE.Mesh(
         new THREE.PlaneGeometry(1.35, 0.36),
         new THREE.MeshBasicMaterial({
-          map: makeSignTexture(theme.code, theme.nameZh.replace(/^\d+\s*/, '')),
+          map: makeSignTexture(plateMain, plateSub),
           transparent: true
         })
       )
