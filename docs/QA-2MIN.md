@@ -42,9 +42,9 @@
 
 ## 7. 如果还有时间？
 
-> A teacher model in Room 01, more than one line per classmate, and a proper street-level pass on the entrance building. We deliberately stopped at the demo loop instead of building eight full classrooms.
+> A fuller street-level pass on the entrance forecourt, unique props for the other seven classrooms, and more playtest evidence. We deliberately stopped at the demo loop instead of building eight full classrooms.
 >
-> 中文要点：老师模型、同学多句台词、入口楼街道细节；先保闭环，不铺八间教室。
+> 中文要点：入口前场的街道细节、其余 7 间教室各自的道具、更多试玩记录；先保演示闭环，不铺八间完整课程。
 
 ## 回答原则
 

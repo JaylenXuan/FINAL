@@ -1,0 +1,32 @@
+# 8 间教室门牌与标志物
+
+> 门牌文案由 B 维护；位置、编号映射和 `roomThemes` 由 A 保证一致。
+> 01 班已有讲台和老师；其余 7 间目前主要靠配色区分，标志物是 P1。
+
+| 门牌 | theme id | 英文名 | 中文 | 标志物建议 | 现状 |
+|---|---|---|---|---|---|
+| `ROOM 01 · HOMEROOM` | `classroom` | Homeroom 01 | 01 班教室 | 讲台 + 老师 + 黑板字 | 有 |
+| `ROOM 02 · EXAM HALL` | `exam` | Exam Hall | 02 考场 | 座位号牌 + 挂钟 + 监考桌 | 配色 |
+| `ROOM 03 · STUDENT CLUB` | `club` | Student Club | 03 社团活动室 | 活动海报板 + 折叠桌 | 配色 |
+| `ROOM 04 · SCIENCE LAB` | `lab` | Science Lab | 04 实验室 | 实验台 + 器材柜 | 配色 |
+| `ROOM 05 · QUIET STUDY` | `study` | Quiet Study | 05 自习室 | 书架 + 台灯 | 配色 |
+| `ROOM 06 · MUSIC ROOM` | `music` | Music Room | 06 音乐室 | 立式钢琴 + 谱架 | 配色 |
+| `ROOM 07 · ART STUDIO` | `art` | Art Studio | 07 美术室 | 画架 + 颜料台 | 配色 |
+| `ROOM 08 · MEETING ROOM` | `meeting` | Meeting Room | 08 会议室 | 长桌 + 投影幕 | 配色 |
+
+## 门牌规格
+
+- 牌面约 `0.30 × 0.18m`，深色底 + 浅色字
+- 位置：门框上方或门侧，中心离地约 `2.3m`
+- 编号必须与 `roomThemes` 数组顺序一致，01–08 不可错位
+- 文案只用英文大写 + 房间号，中文留给字幕和 UI
+
+## 数据约定
+
+A 给坐标时按这个格式：
+
+```json
+{ "room": "music", "doorPlate": "ROOM 06 · MUSIC ROOM", "prop": "piano", "pos": [x, y, z], "rotY": 0 }
+```
+
+B 负责把 `doorPlate` 写进 `lines.json` 或门牌 CanvasTexture，不再手写第二份文案。

@@ -23,7 +23,7 @@
 | 0:20 | 走进主入口、长走廊 | 按住 `W` 走进去 | "Teaching B has a real corridor, not a menu." |
 | 0:50 | 01 班门口 | 按 `E` 进门 | "Room 01 is where the demo starts." |
 | 0:55 | 教室，眨眼醒来 | 不操作，等 2 秒 | "You fell asleep in class. This is how you wake up." |
-| 1:10 | 点名，三选一 | 按 `3` 答对 | "Only one of these is something Principal Xu actually said." |
+| 1:10 | 讲台后的老师点名，三选一 | 按 `3` 答对 | "The teacher behind the podium runs roll call. Only one of these is something Principal Xu actually said." |
 | 1:30 | `Correct. Class dismissed.` | 等字幕走完 | "Correct. Class dismissed." |
 | 1:45 | 三个同学留在教室 | 走近鲸鱼娘按 `E`，聊一句 | "After class, three classmates stay. Each has a line." |
 | 2:05 | 奶龙 | 走近按 `E` | "This one is a 2D billboard for now." |
