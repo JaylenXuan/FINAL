@@ -1,57 +1,83 @@
-# 演示脚本（3–4 分钟）
+# 演示脚本（6 分钟）
 
-> 现场用 Chrome 全屏，提前打开 `http://127.0.0.1:5173/?anchor=a_classroom`。
-> 所有时间都是大概，按现场节奏微调。
+> 评分规则：**5–7 分钟都是满分**，以 6 分钟为基点，差 1 分钟以上才开始扣分。
+> 所以目标不是“撑满”，是**稳在 5:50–6:10**。低于 5:20 显得没内容，高于 7:00 直接进扣分区。
+>
+> 现场用 Chrome 全屏，提前打开 `http://127.0.0.1:5181/`。
+> 时间都是大概，按现场节奏微调；每个检查点必须对齐。
 
 ## 开场前 30 秒
 
 - 关掉无关窗口，F11 全屏
 - 确认声音开着（警报、脚步）
-- 手放在 `R` 上：崩了就按 R 回广场
+- 手放在 `R` 上：崩了按 R 回出生点
+- 备用视频放在另一个窗口，别最小化到任务栏
 
 ## 分镜
 
 | 时间 | 画面 | 操作 | 讲解（英文，一句就够） |
 |---|---|---|---|
-| 0:00 | 教室，眨眼醒来 | 不用操作，等 2 秒 | "You fell asleep in class. This is how you wake up." |
-| 0:15 | 老师点名，三选一（三道都是校园梗） | 按 `3` 答对 | "Only one of these is something he actually said." |
-| 0:25 | 老师下课 | 不用操作 | "Correct. Class dismissed." |
-| 0:35 | 教室自由活动 | 走到同学旁边按 `E`，聊一句 | "Now you can walk around and talk to people." |
-| 0:55 | 出门到广场 | 走到门口按 `E` | "Everything is connected by doors and anchors." |
-| 1:10 | 广场 | 按 `Tab` 举手机，往前走 4 秒 | "Phone out, walking. This is the rule we all know." |
-| 1:25 | 校长从前面出现 | 继续走两步，**停下** | "Here he comes." |
-| 1:35 | 被抓住，震屏 | 不用操作 | "Caught." |
-| 1:40 | 黑屏 `CAUGHT` | 等 1 秒 | "GTA-style death screen." |
-| 1:50 | 选点界面 | 按 `1` 选教室，`Enter` | "You choose where to wake up." |
-| 2:00 | 教室醒来（完整版） | 看老师、同学 | "Same wake-up, full version." |
-| 2:20 | 传送到连廊 | 按 `3` | "Corridor — this is the campus look we're going for." |
-| 2:40 | 传送到图书馆 | 按 `4` | "Library lobby, next to be dressed." |
-| 2:55 | 回广场自由走 | 按 `1` | "One street, three interiors, all teleport-linked." |
-| 3:15 | 复位 | 按 `R` | "Reset in one second, so we can run it again." |
+| 0:00 | 首屏 CAMPUS 标题卡 | 点一下进入 | "This is CUHK-Shenzhen, rebuilt from OpenStreetMap data." |
+| 0:10 | 龙站在教学楼 B 前，8 扇门，左上雷达 | 停 2 秒，让镜头站稳 | "You play as the dragon. Eight classrooms behind these doors." |
+| 0:20 | 走进主入口、长走廊 | 按住 `W` 走进去 | "Teaching B has a real corridor, not a menu." |
+| 0:50 | 01 班门口 | 按 `E` 进门 | "Room 01 is where the demo starts." |
+| 0:55 | 教室，眨眼醒来 | 不操作，等 2 秒 | "You fell asleep in class. This is how you wake up." |
+| 1:10 | 点名，三选一 | 按 `3` 答对 | "Only one of these is something Principal Xu actually said." |
+| 1:30 | `Correct. Class dismissed.` | 等字幕走完 | "Correct. Class dismissed." |
+| 1:45 | 三个同学留在教室 | 走近鲸鱼娘按 `E`，聊一句 | "After class, three classmates stay. Each has a line." |
+| 2:05 | 奶龙 | 走近按 `E` | "This one is a 2D billboard for now." |
+| 2:20 | 奶蛙 | 走近按 `E`，然后停 | "Same pipeline; both can be replaced by models later." |
+| 2:35 | 教室内自由视角 | 拖动鼠标环视 | "Indoor camera is fixed; the mouse only looks around." |
+| 3:00 | 回到走廊 | 走到门口按 `E` 出门 | "Doors and anchors connect everything." |
+| 3:15 | 主题教室巡礼 | 进最近的一间（音乐室/考场），停 10 秒 | "The other seven rooms are generated from the same data." |
+| 3:45 | 回到校园 | 出门，站到空地 | "Back outside." |
+| 3:55 | 举手机走路 | 按 `Tab`，按住 `W` 走 | "Phone out while walking. This is the rule we all know." |
+| 4:10 | 校长从前面出现 | 继续走两步，**停下** | "Four seconds later, here he comes." |
+| 4:25 | 被抓住，震屏 | 不操作 | "Caught." |
+| 4:35 | 黑屏 `CAUGHT` | 等 1 秒 | "GTA-style death screen." |
+| 4:45 | 左上地图放大、四个锚点 | 鼠标点一个锚点，再点一次确认 | "Only the map stays lit. You choose where to wake up." |
+| 5:00 | 醒来，回到校园 | 等淡入 | "Same wake-up, full version." |
+| 5:15 | 常驻雷达 + 8 门 | 站定，转镜头 | "The map is drawn from the same world data as the scene." |
+| 5:35 | 系统讲解 | 不操作 | "Every event is one JSON entry; adding a rule does not touch the engine." |
+| 5:50 | 收尾 | 面向教学楼 B | "One campus, eight rooms, two loops. That's the demo." |
+| 6:00 | 结束 | 停 2 秒再切窗口 | — |
 
-## 注意
+## 检查点（必须对齐）
 
-- **答错一次就直接死**。演示时不要故意答错，死亡留给广场的手机 bit，节奏更顺。
-- 如果老师问“答错会怎样”，按 `1` 演示一次，反正 3 秒就黑屏重来。
+| 时间 | 必须已经发生 | 落后怎么办 |
+|---|---|---|
+| 2:00 | 答完题、开始聊天 | 聊天只聊一人 |
+| 3:15 | 已经出教室 | 跳过主题教室，直接去手机 bit |
+| 5:00 | 已经死亡选点并醒来 | 用 `?screen=mapselect` 直接进选点 |
+| 5:50 | 开始收尾 | 砍掉系统讲解，一句话收 |
 
-## 讲解要点（挑 3 条说，别念稿）
+## 时间偏差处理
 
-1. **一个循环**：做不该做的事 → 星 +1 → 被追 → 黑屏 → 选点重生。
-2. **一个系统**：所有事件都是 `bits.json` 里的一份配置，加新事件不改代码。
-3. **一个取舍**：室内 + 传送，换来 3 分钟里没有赶路。
+- **落后 20 秒**：跳过主题教室巡礼
+- **落后 40 秒**：聊天只聊鲸鱼娘一人
+- **落后 60 秒**：手机追逐改成地址加 `?bit=phone_walk`，落地自动触发
+- **领先 30 秒**：打开手机展示五个应用，或再看一间主题教室
+- **超过 6:40**：不要临场加内容，直接收尾
 
 ## 翻车兜底
 
 | 情况 | 动作 |
 |---|---|
 | 卡住 / 黑屏不恢复 | 按 `R` |
-| 想直接演手机 bit | 地址加 `?bit=phone_walk`，落地 1.6 秒后自动触发 |
-| 想直接看选点界面 | 地址加 `?screen=anchors` |
-| 想重看开场 | 地址加 `?anchor=a_classroom` |
-| WebGL 崩了 | 切到提前录好的 90 秒视频 |
+| 想直接演手机 bit | 地址加 `?bit=phone_walk` |
+| 想直接看死亡选点 | 地址加 `?screen=mapselect` |
+| 想直接进教室 | 地址加 `?anchor=a_classroom` |
+| WebGL 崩了 | 切到提前录好的备份视频（教室循环 + 追逐循环，各 60–90 秒） |
+
+## 讲解要点（挑 3 条，别念稿）
+
+1. **一个循环**：做不该做的事 → 星 +1 → 被追 → 黑屏 → 地图选点重生。
+2. **一个系统**：所有事件都是 `bits.json` 里的一份配置，加新事件不改代码。
+3. **一个取舍**：室外用真实 OSM 轮廓，室内用传送房间，换来 6 分钟里没有赶路。
 
 ## 排练要求
 
-- 第 4 周至少连演 3 遍，每遍掐表
-- 超过 4 分钟就砍掉图书馆那一站
+- 至少连演 3 遍，每遍掐表，目标 **5:50–6:10**
+- 低于 5:20：加一间主题教室或手机应用展示
+- 高于 6:40：砍主题教室和系统讲解
 - 每次排练后把卡点写进 `docs/test-log.md`
