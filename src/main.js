@@ -68,8 +68,10 @@ async function main() {
   }
 
   /* ---------- 渲染基础 ---------- */
-  const renderer = new THREE.WebGLRenderer({ antialias: true })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  // ?demoSafe=1：低负载模式，像素比压到 1、阴影降 1024，画质略降但帧率更稳
+  const demoSafe = params.get('demoSafe') === '1'
+  const renderer = new THREE.WebGLRenderer({ antialias: !demoSafe })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, demoSafe ? 1 : 2))
   renderer.setSize(window.innerWidth, window.innerHeight)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -113,7 +115,7 @@ async function main() {
   const SUN_OFFSET = sky.sunDir.clone().multiplyScalar(SUN_DIST)
   sun.position.copy(SUN_OFFSET)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.mapSize.set(demoSafe ? 1024 : 2048, demoSafe ? 1024 : 2048)
   // 校园模式：阴影窗跟着玩家走（±75m，约 0.07m/texel），
   // 范围收窄后近景门窗/树影更锐；远处不投影也不会整片发黑
   const s = useCampus ? 75 : 26
