@@ -134,35 +134,6 @@ async function main() {
   scene.add(sun)
   scene.add(sun.target)
 
-  // ?stats=1：右下角帧率 / draw calls / 三角形 / 像素比，用来判断卡在哪
-  if (params.get('stats') === '1') {
-    const el = document.createElement('div')
-    el.style.cssText =
-      'position:fixed;right:12px;bottom:12px;z-index:99;padding:6px 8px;' +
-      'font:12px/1.5 ui-monospace,Consolas,monospace;color:#9fe870;' +
-      'background:rgba(0,0,0,.65);border:1px solid #1d2a22;white-space:pre;pointer-events:none'
-    document.body.appendChild(el)
-    let frames = 0
-    let last = performance.now()
-    const tick = () => {
-      frames++
-      const now = performance.now()
-      if (now - last >= 500) {
-        const fps = (frames * 1000) / (now - last)
-        el.textContent =
-          `FPS ${fps.toFixed(0)}\n` +
-          `CALLS ${renderer.info.render.calls}\n` +
-          `TRIS ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n` +
-          `DPR ${renderer.getPixelRatio().toFixed(2)}\n` +
-          `SHADOW ${sun.shadow.mapSize.x}`
-        frames = 0
-        last = now
-      }
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  }
-
   /* ---------- 世界 / 状态 / 系统 ---------- */
   const bus = new EventBus()
   let world
