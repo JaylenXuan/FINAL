@@ -1433,6 +1433,7 @@ async function main() {
   const frameMs = []
   if (params.get('stats') === '1') {
     statsEl = document.createElement('div')
+    statsEl.id = 'stats'
     statsEl.style.cssText =
       'position:fixed;right:10px;bottom:10px;padding:8px 12px;font:12px/1.5 ui-monospace,monospace;' +
       'color:#e9eef5;background:rgba(12,16,22,.72);border-radius:6px;white-space:pre;z-index:99;pointer-events:none'
