@@ -19,7 +19,7 @@
 | 时间 | 画面 | 操作 | 讲解（英文，一句就够） |
 |---|---|---|---|
 | 0:00 | 首屏 CAMPUS 标题卡 | 点一下进入 | "This is CUHK-Shenzhen, rebuilt from OpenStreetMap data." |
-| 0:10 | 龙站在教学楼 B 前，8 扇门，左上雷达 | 停 2 秒，让镜头站稳 | "You play as the dragon. Eight classrooms behind these doors." |
+| 0:10 | 龙站在教学楼 B 前，一个主入口，左上雷达 | 停 2 秒，让镜头站稳 | "One main entrance leads into the Teaching B corridor; eight classrooms open off it." |
 | 0:20 | 走进主入口、长走廊 | 按住 `W` 走进去 | "Teaching B has a real corridor, not a menu." |
 | 0:50 | 01 班门口 | 按 `E` 进门 | "Room 01 is where the demo starts." |
 | 0:55 | 教室，眨眼醒来 | 不操作，等 2 秒 | "You fell asleep in class. This is how you wake up." |

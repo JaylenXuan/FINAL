@@ -961,6 +961,8 @@ async function main() {
     audio,
     lines
   })
+  // 开场后 1.2 秒就预加载 VRM，别等第一次进教室
+  setTimeout(() => classmates.preload(), 1200)
 
   // 课堂题选项：鼠标点 = 数字键
   document.querySelectorAll('#classq .opt').forEach((el) => {

@@ -304,6 +304,13 @@ export class Classmates {
     }
   }
 
+  /** 开场后主动预加载 VRM：避免第一次进 01 班才解析 12MB 文件 */
+  preload() {
+    if (this._whaleStarted) return
+    this._whaleStarted = true
+    this._loadWhale()
+  }
+
   update(dt, camera) {
     this._refreshCanTalk()
     this._syncRoom()
