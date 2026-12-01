@@ -1404,6 +1404,32 @@ async function main() {
     if (ext) gpuName = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
   }
 
+  // ?perf=1：记录 >50ms 的长任务，定位“第一次点名 2.84s”到底发生在哪一刻
+  if (params.get('perf') === '1') {
+    const perfEl = document.createElement('div')
+    perfEl.style.cssText =
+      'position:fixed;left:10px;bottom:10px;padding:8px 12px;font:12px/1.5 ui-monospace,monospace;' +
+      'color:#ffd166;background:rgba(12,16,22,.78);border-radius:6px;white-space:pre;z-index:99;pointer-events:none'
+    perfEl.textContent = 'long tasks: waiting...'
+    document.body.appendChild(perfEl)
+    window.__PERF__ = []
+    const longs = []
+    try {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) {
+          longs.push({ start: e.startTime, dur: e.duration })
+          if (longs.length > 6) longs.shift()
+          window.__PERF__.push({ type: 'longtask', start: e.startTime, dur: e.duration })
+          perfEl.textContent =
+            'long tasks (start / ms):\n' +
+            longs.map((l) => `${l.start.toFixed(0).padStart(6)}  ${l.dur.toFixed(0)}`).join('\n')
+        }
+      }).observe({ entryTypes: ['longtask'] })
+    } catch {
+      perfEl.textContent = 'longtask observer unsupported'
+    }
+  }
+
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight
     camera.updateProjectionMatrix()

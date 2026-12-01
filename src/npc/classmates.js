@@ -155,6 +155,7 @@ export class Classmates {
   async _loadWhale() {
     const cm = this.list.find((c) => c.kind === 'vrm')
     if (!cm) return
+    const t0 = performance.now()
     try {
       // 动态引入：three-vrm 只在真正要加载 VRM 时才进主包
       const { VRMLoaderPlugin, VRMUtils } = await import('@pixiv/three-vrm')
@@ -188,8 +189,10 @@ export class Classmates {
       cm.vrm = vrm
       this._seatVrm(vrm)
       this.vrmReady = true
+      window.__PERF__?.push({ type: 'whale', dur: performance.now() - t0 })
       console.info('[classmates] 鲸鱼娘 VRM 已加载')
     } catch (err) {
+      window.__PERF__?.push({ type: 'whale-failed', dur: performance.now() - t0 })
       console.warn('[classmates] VRM 加载失败，保留占位小人：', err)
     }
   }
