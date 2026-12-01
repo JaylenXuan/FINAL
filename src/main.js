@@ -20,6 +20,7 @@ import { Audio } from './audio/audio.js'
 import { createDust } from './campus/fx/dust.js'
 import { createMinimap } from './ui/minimap.js'
 import { Classmates } from './npc/classmates.js'
+import { CampusCharacters } from './npc/campus-characters.js'
 
 const SKY = 0xd8ddd8 // 雾色，贴近天空地平线的暖灰
 
@@ -964,6 +965,19 @@ async function main() {
   // 开场后 1.2 秒就预加载 VRM，别等第一次进教室
   setTimeout(() => classmates.preload(), 1200)
 
+  // 校园 3D 卡通角色：室外在路上走，教室内坐在课桌椅前，靠近按 E 聊天
+  const characters = new CampusCharacters({
+    scene,
+    world,
+    player,
+    bits,
+    state,
+    ui,
+    audio,
+    rooms: classroomData?.rooms || [],
+    classEntrance
+  })
+
   // 课堂题选项：鼠标点 = 数字键
   document.querySelectorAll('#classq .opt').forEach((el) => {
     el.addEventListener('click', () => {
@@ -1258,7 +1272,7 @@ async function main() {
         audio.select()
       }
       if (input.once('KeyE')) {
-        if (!classmates.tryTalk()) tryInteract()
+        if (!characters.tryTalk() && !classmates.tryTalk()) tryInteract()
       }
       if (input.once('KeyF')) bits.force(player.zone === classroomZone ? 'class_sleep' : 'phone_walk')
       if (input.once('KeyR')) {
@@ -1313,10 +1327,11 @@ async function main() {
       }
 
       classmates.update(dt, camera)
+      characters.update(dt, camera)
       ui.setSprint(player)
-      // 靠近同学优先提示聊天，其次才是门 / 出入口
+      // 靠近 3D 角色 / 同学优先提示聊天，其次才是门 / 出入口
       if (state.is(S.PLAY) && !bits.questionOpen && !escape) {
-        const talk = classmates.promptText()
+        const talk = characters.promptText() || classmates.promptText()
         const near = findInteractable()
         ui.setPrompt(talk || (near ? near.label : ''))
       } else {
@@ -1455,6 +1470,7 @@ async function main() {
     THREE,
     minimap,
     classmates,
+    characters,
     bus
   }
 
