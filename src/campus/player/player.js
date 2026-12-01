@@ -441,10 +441,12 @@ export class Player {
         target[i] = g - (this.pos.y + tiltY)
       }
     }
-    // 台阶落差一般 0.15-0.2m；压到 ±0.1 内，靠大脚掌遮住短腿的接缝
+    // 台阶 / 路缘只允许「抬脚」，不允许把脚压到比身体所在面更低的位置：
+    // 站在路沿上时，低的那只脚如果往下伸，脚掌会穿过路面，看起来像陷进地下。
+    // 这里把负值归零，让两只脚都贴住较高的路面，宁可低侧脚掌悬空一点。
     const k = 1 - Math.exp(-16 * dt)
     for (let i = 0; i < 2; i++) {
-      const t = Math.max(-0.1, Math.min(0.1, target[i]))
+      const t = Math.max(0, Math.min(0.1, target[i]))
       this.footLift[i] += (t - this.footLift[i]) * k
     }
   }
