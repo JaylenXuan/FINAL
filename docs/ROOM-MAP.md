@@ -38,6 +38,7 @@ B 负责把 `doorPlate` 写进 `lines.json` 或门牌 CanvasTexture，不再手�
 
 ## 已落地数据
 
-- `docs/P1-LANDMARKS.json`：7 间教室标志物，全部用 `classroom_N`；已核对每间原点 `5000 + i*18`、`z=5000`，位置都在房间内，未压课桌/讲台。
-- **3D 已实现**：`data/landmarks.json` + `src/world/landmarks.js`，7 件道具已进场景（exam_clock / sofa / lab_bench / bookshelf / piano / easel / projector_screen）。
+- **`data/landmarks.json` 是唯一事实源**：运行时读它，7 件道具由 `src/world/landmarks.js` 生成。
+- `docs/P1-LANDMARKS.json` 是最初提案，03/05/06/07 的最终值已在 `97340e9` 改过；不要再拿 docs 里的旧值写代码或冻结清单。
+- 已核对每间原点 `5000 + i*18`、`z=5000`；位置都在房间内，未压课桌/讲台。
 - 门牌由 `roomThemes.doorPlate` 生成；缺失时回退 `ROOM 0N`，不会出现空门牌。
