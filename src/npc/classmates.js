@@ -46,8 +46,8 @@ export class Classmates {
     const defs = [
       // baseRotY: 可选固定朝向（弧度）；默认 null，继续跟随玩家/镜头动态转向
       { id: 'cm_whale', name: '鲸鱼娘', line: 'CM_1', lines: ['CM_1', 'CM_1B', 'CM_1C'], kind: 'vrm', pos: [-3.25, 0, -0.35], baseRotY: null },
-      { id: 'cm_nailong', name: '奶龙', line: 'CM_2', lines: ['CM_2', 'CM_2B', 'CM_2C'], kind: 'billboard', img: '/models/billboards/nailong.png', pos: [3.25, 0, -0.35], baseRotY: null },
-      { id: 'cm_naiwa', name: '奶蛙', line: 'CM_3', lines: ['CM_3', 'CM_3B', 'CM_3C'], kind: 'billboard', img: '/models/billboards/naiwa.png', pos: [1.65, 0, -1.25], baseRotY: null }
+      { id: 'cm_nailong', name: '奶龙', line: 'CM_2', lines: ['CM_2', 'CM_2B', 'CM_2C'], kind: 'mascot', pos: [3.25, 0, -0.35], baseRotY: null },
+      { id: 'cm_naiwa', name: '奶蛙', line: 'CM_3', lines: ['CM_3', 'CM_3B', 'CM_3C'], kind: 'mascot', pos: [1.65, 0, -1.25], baseRotY: null }
     ]
     for (const d of defs) {
       const g = new THREE.Group()
@@ -63,6 +63,8 @@ export class Classmates {
       if (d.kind === 'vrm') {
         cm.object = this._placeholder()
         g.add(cm.object)
+      } else if (d.kind === 'mascot') {
+        this._mascot(cm)
       } else {
         this._billboard(cm)
       }
@@ -127,6 +129,136 @@ export class Classmates {
     head.castShadow = true
     g.add(head)
     return g
+  }
+
+  _mascotGeo() {
+    if (!this._mg) {
+      this._mg = {
+        sphere: new THREE.SphereGeometry(1, 24, 16),
+        cyl: new THREE.CylinderGeometry(1, 1, 1, 10),
+        cone: new THREE.ConeGeometry(1, 1, 10),
+        box: new THREE.BoxGeometry(1, 1, 1)
+      }
+      this._mgMat = new Map()
+    }
+    return this._mg
+  }
+
+  _mascotMat(color, roughness = 0.72) {
+    const key = color + ':' + roughness
+    if (!this._mgMat.has(key)) {
+      this._mgMat.set(key, new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 }))
+    }
+    return this._mgMat.get(key)
+  }
+
+  _mascotPart(parent, kind, color, pos, scale, rot) {
+    const m = new THREE.Mesh(this._mascotGeo()[kind], this._mascotMat(color))
+    m.position.set(pos[0], pos[1], pos[2])
+    if (typeof scale === 'number') m.scale.setScalar(scale)
+    else m.scale.set(scale[0], scale[1], scale[2])
+    if (rot) m.rotation.set(rot[0], rot[1], rot[2])
+    m.castShadow = true
+    m.receiveShadow = true
+    parent.add(m)
+    return m
+  }
+
+  _mascotLimb(parent, color, a, b, r) {
+    const dir = new THREE.Vector3().subVectors(b, a)
+    const len = dir.length()
+    const m = new THREE.Mesh(this._mascotGeo().cyl, this._mascotMat(color))
+    m.position.copy(a).add(b).multiplyScalar(0.5)
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())
+    m.scale.set(r, len, r)
+    m.castShadow = true
+    parent.add(m)
+    return m
+  }
+
+  _mascotEye(parent, x, y, z, size = 1) {
+    // 眼白 + 绿色虹膜 + 黑瞳 + 高光，做出厚度，避免 2D 贴片感
+    this._mascotPart(parent, 'sphere', 0xf8f1d6, [x, y, z], [0.115 * size, 0.125 * size, 0.06 * size])
+    this._mascotPart(parent, 'sphere', 0x4c8a45, [x, y, z + 0.055 * size], [0.082 * size, 0.095 * size, 0.035 * size])
+    this._mascotPart(parent, 'sphere', 0x171a17, [x, y, z + 0.082 * size], [0.045 * size, 0.055 * size, 0.022 * size])
+    this._mascotPart(parent, 'sphere', 0xffffff, [x - 0.018 * size, y + 0.03 * size, z + 0.102 * size], 0.016 * size)
+  }
+
+  _mascotSeatedLegs(g, color, hipY = 0.56, z = 0.05) {
+    for (const side of [-1, 1]) {
+      const hip = new THREE.Vector3(side * 0.19, hipY, z)
+      const knee = new THREE.Vector3(side * 0.22, hipY - 0.03, z + 0.26)
+      const ankle = new THREE.Vector3(side * 0.23, 0.14, z + 0.4)
+      this._mascotLimb(g, color, hip, knee, 0.085)
+      this._mascotLimb(g, color, knee, ankle, 0.07)
+      this._mascotPart(g, 'sphere', color, [side * 0.23, 0.08, z + 0.47], [0.12, 0.065, 0.18])
+    }
+  }
+
+  _mascot(cm) {
+    const g = new THREE.Group()
+    if (cm.id === 'cm_nailong') this._buildNailong(g)
+    else this._buildNaiwa(g)
+    // 缩到接近 1.5m 的坐姿比例，并抬到椅面上
+    g.scale.setScalar(0.78)
+    g.position.y = 0.12
+    cm.object = g
+    cm.group.add(g)
+  }
+
+  _buildNailong(g) {
+    const body = 0xf3a23a
+    const dark = 0xdf7f28
+    const belly = 0xf7e4c4
+    const hand = 0x8e5a2f
+    // 奶龙：橙色圆身、大脑袋、奶油肚、绿色大眼睛、短手短脚
+    this._mascotPart(g, 'sphere', body, [0, 0.94, 0], [0.47, 0.53, 0.39])
+    this._mascotPart(g, 'sphere', belly, [0, 0.91, 0.33], [0.33, 0.38, 0.08])
+    this._mascotPart(g, 'sphere', body, [0, 1.45, 0.01], [0.49, 0.44, 0.42])
+    this._mascotPart(g, 'sphere', body, [0, 1.32, 0.34], [0.28, 0.16, 0.16])
+    // 头顶小角
+    this._mascotPart(g, 'cone', dark, [-0.22, 1.79, 0.0], [0.07, 0.14, 0.07], [0, 0, -0.28])
+    this._mascotPart(g, 'cone', dark, [0.22, 1.79, 0.0], [0.07, 0.14, 0.07], [0, 0, 0.28])
+    this._mascotEye(g, -0.17, 1.52, 0.37, 1.0)
+    this._mascotEye(g, 0.17, 1.52, 0.37, 1.0)
+    this._mascotPart(g, 'sphere', dark, [0, 1.34, 0.5], [0.055, 0.035, 0.03])
+    this._mascotPart(g, 'box', 0x3a2115, [0, 1.29, 0.48], [0.16, 0.018, 0.018])
+    // 坐着的前腿；桌面会挡住小腿
+    this._mascotSeatedLegs(g, body, 0.58, 0.03)
+    // 手臂自然搭在桌面/身前
+    for (const side of [-1, 1]) {
+      const shoulder = new THREE.Vector3(side * 0.39, 1.12, 0.06)
+      const elbow = new THREE.Vector3(side * 0.53, 0.9, 0.21)
+      const handP = new THREE.Vector3(side * 0.45, 0.76, 0.35)
+      this._mascotLimb(g, body, shoulder, elbow, 0.075)
+      this._mascotLimb(g, body, elbow, handP, 0.06)
+      this._mascotPart(g, 'sphere', hand, [side * 0.45, 0.75, 0.36], [0.075, 0.06, 0.055])
+    }
+    // 尾巴
+    this._mascotPart(g, 'cone', dark, [0, 0.5, -0.36], [0.11, 0.42, 0.11], [1.2, 0, 0])
+  }
+
+  _buildNaiwa(g) {
+    const body = 0xf0cd3b
+    const belly = 0xf5e7ad
+    const hand = 0x9b8a49
+    // 奶蛙：黄色梨形身体、大圆头、绿色大眼、橄榄色手
+    this._mascotPart(g, 'sphere', body, [0, 0.93, 0], [0.51, 0.54, 0.44])
+    this._mascotPart(g, 'sphere', belly, [0, 0.9, 0.37], [0.36, 0.4, 0.09])
+    this._mascotPart(g, 'sphere', body, [0, 1.46, 0.01], [0.43, 0.38, 0.38])
+    this._mascotEye(g, -0.16, 1.53, 0.32, 1.1)
+    this._mascotEye(g, 0.16, 1.53, 0.32, 1.1)
+    this._mascotPart(g, 'box', 0x5b3b1e, [0, 1.34, 0.45], [0.18, 0.018, 0.018])
+    // 双手抱在肚前
+    for (const side of [-1, 1]) {
+      const shoulder = new THREE.Vector3(side * 0.41, 1.17, 0.05)
+      const elbow = new THREE.Vector3(side * 0.42, 0.93, 0.25)
+      const handP = new THREE.Vector3(side * 0.07, 0.82, 0.45)
+      this._mascotLimb(g, body, shoulder, elbow, 0.085)
+      this._mascotLimb(g, body, elbow, handP, 0.07)
+      this._mascotPart(g, 'sphere', hand, [side * 0.07, 0.81, 0.47], [0.09, 0.075, 0.06])
+    }
+    this._mascotSeatedLegs(g, body, 0.56, 0.03)
   }
 
   _billboard(cm) {

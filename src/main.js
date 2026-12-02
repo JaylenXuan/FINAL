@@ -1044,6 +1044,18 @@ async function main() {
       min: new THREE.Vector3(siteX - linkW / 2, 0, linkEnd),
       max: new THREE.Vector3(siteX + linkW / 2, linkRoofY, zBack)
     })
+    // 步道上的路灯和长椅是实体，不能直接穿过
+    for (const [sx, lz] of [[-1, zFront + 4.8], [1, zFront + 2.8]]) {
+      const lx = siteX + sx * 2.65
+      world.zones.outdoor.extraColliders.push({
+        min: new THREE.Vector3(lx - 0.16, 0, lz - 0.16),
+        max: new THREE.Vector3(lx + 0.16, 2.7, lz + 0.16)
+      })
+    }
+    world.zones.outdoor.extraColliders.push({
+      min: new THREE.Vector3(siteX + 3.35 - 0.38, 0, zFront + 3.4 - 1.0),
+      max: new THREE.Vector3(siteX + 3.35 + 0.38, 0.95, zFront + 3.4 + 1.0)
+    })
   }
 
   // 供 16 点刷点排除建筑
