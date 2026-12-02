@@ -194,11 +194,19 @@ async function main() {
     })
   }
 
-  // 定制教学楼B：放在 a_teach 标志旁的草地上，玩家从外面走到门口按 E 进教室
+  // 定制入口翼：默认贴住真实教学楼 B 的南立面（不再离 B 18m 用连廊接）
   const teachPlaza = world.anchors.get('a_teach')
-  const siteOffset = (params.get('classsite') || '0,20').split(',').map(Number)
-  const siteX = (teachPlaza?.pos.x ?? 0) + (Number.isFinite(siteOffset[0]) ? siteOffset[0] : 0)
-  const siteZ = (teachPlaza?.pos.z ?? 0) + (Number.isFinite(siteOffset[1]) ? siteOffset[1] : -20)
+  const classsite = params.get('classsite')
+  const siteOffset = (classsite || '').split(',').map(Number)
+  const hasSiteOffset = !!classsite && siteOffset.length === 2 && siteOffset.every(Number.isFinite)
+  const teachB = (campusData?.buildings || []).find((b) => b.name === '教学楼B' || b.nameEn === 'Teaching B')
+  const bSouthZ = teachB ? Math.max(...teachB.polygon.map((p) => p[1])) : null
+  const siteX = (teachPlaza?.pos.x ?? 0) + (hasSiteOffset ? siteOffset[0] : 0)
+  const siteZ = hasSiteOffset
+    ? (teachPlaza?.pos.z ?? 0) + siteOffset[1]
+    : bSouthZ != null
+      ? bSouthZ + 10.4 / 2 + 0.2
+      : (teachPlaza?.pos.z ?? 0) + 20
   // 地面有坡：取建筑占地范围内最高点再抬高，避免草地从教室里穿出来
   let terrainMax = -Infinity
   for (const dx of [-6, -3, 0, 3, 6]) {
@@ -662,6 +670,8 @@ async function main() {
     const linkRoofY = linkFloorY + 3.05
 
     // 翼楼出口到连廊地面之间的三步台阶
+    // 入口翼贴住 B 栋后 linkLen≈0，连廊整体跳过，避免负长度几何
+    if (linkLen > 1.0) {
     const stepRise = (linkFloorY - siteY) / 3
     for (let i = 0; i < 3; i++) {
       const top = siteY + stepRise * (i + 1)
@@ -710,6 +720,7 @@ async function main() {
     const portalGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 2.65), glass)
     portalGlass.position.set(siteX, linkFloorY + 1.4, portalZ + 0.02)
     scene.add(portalGlass)
+    }
 
     /* ---------- 走廊内部 ---------- */
     // 地板 / 天花
