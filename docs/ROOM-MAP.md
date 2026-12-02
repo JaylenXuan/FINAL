@@ -35,3 +35,8 @@ A 给坐标时按这个格式：
 `room` 必须用 `classroom_N`；`short` 只是给人看的，不参与匹配。
 
 B 负责把 `doorPlate` 写进 `lines.json` 或门牌 CanvasTexture，不再手写第二份文案。
+
+## 已落地数据
+
+- `docs/P1-LANDMARKS.json`：7 间教室标志物，全部用 `classroom_N`；已核对每间原点 `5000 + i*18`、`z=5000`，位置都在房间内，未压课桌/讲台。
+- 门牌由 `roomThemes.doorPlate` 生成；缺失时回退 `ROOM 0N`，不会出现空门牌。
