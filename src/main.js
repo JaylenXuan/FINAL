@@ -532,6 +532,26 @@ async function main() {
     const zFront = siteZ + BLD_D / 2
     const zBack = siteZ - BLD_D / 2
 
+    // 统一的窗框：近看不能只剩一块发灰的玻璃面。
+    const addWindowFrame = (cx, cy, cz, rotY, w, h) => {
+      const t = 0.075
+      const f = new THREE.Group()
+      const bar = (bw, bh, bx, by) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.075), trim)
+        m.position.set(bx, by, 0)
+        m.castShadow = true
+        f.add(m)
+      }
+      bar(w + t * 2, t, 0, h / 2)
+      bar(w + t * 2, t, 0, -h / 2)
+      bar(t, h, -w / 2 - t / 2, 0)
+      bar(t, h, w / 2 + t / 2, 0)
+      bar(0.045, h, 0, 0)
+      f.position.set(cx, cy, cz)
+      f.rotation.y = rotY
+      scene.add(f)
+    }
+
     // 侧墙：从正面看是入口翼，从背面看必须是一栋完整的楼，
     // 不能只立一张正立面让 OSM 教学楼 B 从后面漏出来。
     for (const sx of [-1, 1]) {
@@ -545,6 +565,14 @@ async function main() {
         win.position.set(siteX + sx * (BLD_W / 2 + 0.012), siteY + 2.7, siteZ - 2.7 + k * 2.7)
         win.rotation.y = sx * Math.PI / 2
         scene.add(win)
+        addWindowFrame(
+          siteX + sx * (BLD_W / 2 + 0.055),
+          siteY + 2.7,
+          siteZ - 2.7 + k * 2.7,
+          sx * Math.PI / 2,
+          1.9,
+          1.35
+        )
       }
     }
 
@@ -593,6 +621,23 @@ async function main() {
         const win = new THREE.Mesh(new THREE.PlaneGeometry(sideW * 0.22, 1.5), glass)
         win.position.set(wx, siteY + 2.7, zFront + 0.08)
         scene.add(win)
+        addWindowFrame(wx, siteY + 2.7, zFront + 0.115, 0, sideW * 0.22, 1.5)
+      }
+      // 楼层线：一层窗下和檐口各一道，避免整面墙是一块白板
+      for (const gy of [1.18, 4.18]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(sideW + 0.08, 0.12, 0.14), trim)
+        band.position.set(siteX + sx * (entryW / 2 + sideW / 2), siteY + gy, zFront + 0.02)
+        band.castShadow = true
+        scene.add(band)
+      }
+    }
+    // 侧立面的楼层线也补上，侧看不会只有一块平墙
+    for (const sx of [-1, 1]) {
+      for (const gy of [1.18, 4.18]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, BLD_D + 0.08), trim)
+        band.position.set(siteX + sx * (BLD_W / 2 + 0.02), siteY + gy, siteZ)
+        band.castShadow = true
+        scene.add(band)
       }
     }
     const header = new THREE.Mesh(new THREE.BoxGeometry(entryW, BLD_FH - 3.0, 0.32), stone)
@@ -650,6 +695,24 @@ async function main() {
     canopy.position.set(siteX, siteY + 3.35, zFront + 1.0)
     canopy.castShadow = true
     scene.add(canopy)
+    // 雨棚前沿压条 + 两根斜撑 + 棚下灯带，近看有结构而不是一块黑板
+    const canopyFascia = new THREE.Mesh(new THREE.BoxGeometry(8.35, 0.28, 0.14), stone)
+    canopyFascia.position.set(siteX, siteY + 3.35, zFront + 1.9)
+    canopyFascia.castShadow = true
+    scene.add(canopyFascia)
+    for (const sx of [-1, 1]) {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.05), trim)
+      brace.position.set(siteX + sx * 3.55, siteY + 3.08, zFront + 0.95)
+      brace.rotation.x = -0.42
+      brace.castShadow = true
+      scene.add(brace)
+      const downlight = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.035, 0.22),
+        new THREE.MeshBasicMaterial({ color: 0xffe6b8 })
+      )
+      downlight.position.set(siteX + sx * 2.15, siteY + 3.255, zFront + 0.65)
+      scene.add(downlight)
+    }
     const path = new THREE.Mesh(new THREE.PlaneGeometry(12.0, 7.0), paving)
     path.rotation.x = -Math.PI / 2
     const pathY = heightAt(siteX, zFront + 3.5) + 0.055
@@ -667,14 +730,14 @@ async function main() {
       new THREE.BoxGeometry(14, 0.18, 7),
       new THREE.MeshStandardMaterial({ map: apronTex, roughness: 0.9 })
     )
-    // 用有厚度的台面，避免坡地上露出一条“灰色薄片”
-    apron.position.set(siteX, siteY - 0.07, zFront + 3.6)
+    // 保留有厚度的台面，但顶面必须落在出生点步行铺装高度，不能架空在草地上。
+    apron.position.set(siteX, pathY - 0.087, zFront + 3.6)
     apron.receiveShadow = true
     apron.castShadow = true
     scene.add(apron)
 
     // 石质路缘框：把台面和草地的交界收成一条可读的边
-    const curbY = siteY + 0.06
+    const curbY = pathY + 0.06
     for (const [w, d, x, z] of [
       [14.4, 0.22, 0, zFront + 7.05],
       [14.4, 0.22, 0, zFront + 0.15],
@@ -690,7 +753,7 @@ async function main() {
 
     for (const sx of [-1, 1]) {
       const planter = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.9), stone)
-      planter.position.set(siteX + sx * 5.2, siteY + 0.25, zFront + 2.2)
+      planter.position.set(siteX + sx * 5.2, pathY + 0.25, zFront + 2.2)
       planter.castShadow = true
       planter.receiveShadow = true
       scene.add(planter)
@@ -698,10 +761,65 @@ async function main() {
         new THREE.IcosahedronGeometry(0.42, 0),
         new THREE.MeshStandardMaterial({ color: 0x4f7a4a, roughness: 0.9 })
       )
-      bush.position.set(siteX + sx * 5.2, siteY + 0.72, zFront + 2.2)
+      bush.position.set(siteX + sx * 5.2, pathY + 0.72, zFront + 2.2)
       bush.castShadow = true
       scene.add(bush)
     }
+
+    // 出生点 -> 主入口的步行铺装：直接铺在现有前场路线上，不新建道路
+    const walkY = pathY + 0.012
+    const walkway = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 6.4), tile)
+    walkway.rotation.x = -Math.PI / 2
+    walkway.position.set(siteX, walkY, zFront + 4.0)
+    walkway.receiveShadow = true
+    scene.add(walkway)
+    world.stepPads.push({ x: siteX, z: zFront + 4.0, hx: 2.1, hz: 3.2, cos: 1, sin: 0, top: walkY })
+    for (const sx of [-1, 1]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 6.4), stone)
+      curb.position.set(siteX + sx * 2.17, walkY + 0.04, zFront + 4.0)
+      curb.receiveShadow = true
+      scene.add(curb)
+    }
+
+    // 两盏庭院路灯，灯头朝步道中心
+    for (const [sx, lz] of [[-1, zFront + 4.8], [1, zFront + 2.8]]) {
+      const lampX = siteX + sx * 2.65
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.55, 8), trim)
+      pole.position.set(lampX, walkY + 1.275, lz)
+      pole.castShadow = true
+      scene.add(pole)
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.055, 0.055), trim)
+      arm.position.set(lampX - sx * 0.48, walkY + 2.5, lz)
+      scene.add(arm)
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.22), new THREE.MeshBasicMaterial({ color: 0xffe2ac }))
+      head.position.set(lampX - sx * 0.92, walkY + 2.43, lz)
+      scene.add(head)
+      const glow = new THREE.PointLight(0xffd9a0, 5, 8, 2)
+      glow.position.set(lampX - sx * 0.92, walkY + 2.32, lz)
+      scene.add(glow)
+    }
+
+    // 一张长椅，放在步道东侧，面向步道
+    const bench = new THREE.Group()
+    const wood = new THREE.MeshStandardMaterial({ color: 0x775334, roughness: 0.82 })
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 1.9), wood)
+    seat.position.y = 0.48
+    seat.castShadow = true
+    bench.add(seat)
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 1.9), wood)
+    back.position.set(0.3, 0.79, 0)
+    back.castShadow = true
+    bench.add(back)
+    for (const bx of [-0.2, 0.2]) {
+      for (const bz of [-0.72, 0.72]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.08), trim)
+        leg.position.set(bx, 0.23, bz)
+        leg.castShadow = true
+        bench.add(leg)
+      }
+    }
+    bench.position.set(siteX + 3.35, walkY, zFront + 3.4)
+    scene.add(bench)
 
     /* ---------- 连接真实教学楼 B 的连廊 ---------- */
     // 实测：OSM 教学楼 B 北缘在 z=-148.4，入口翼背墙在 z=-130.1，

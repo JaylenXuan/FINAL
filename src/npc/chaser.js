@@ -397,6 +397,9 @@ export class Chaser {
     // 防穿墙：追逐路径上也要被楼体挡住，不能从教学楼里穿出来
     const zone = this.world.zones[this.zone]
     if (zone?.colliders) resolveCircle(this.pos, 0.35, zone.colliders)
+    // 自定义教学楼翼楼/门厅不在地形 colliders 里，单独补上；
+    // 否则追人时校长会从翼楼墙面和雨棚里直接穿过去。
+    if (zone?.extraColliders) resolveCircle(this.pos, 0.35, zone.extraColliders)
     if (zone?.bounds) {
       this.pos.x = Math.min(zone.bounds.max.x, Math.max(zone.bounds.min.x, this.pos.x))
       this.pos.z = Math.min(zone.bounds.max.z, Math.max(zone.bounds.min.z, this.pos.z))

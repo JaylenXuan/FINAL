@@ -742,7 +742,8 @@ const SEATED = {
   classroom_3: [{ id: 'hippo', x: -2.5, z: -0.64 }],
   classroom_4: [{ id: 'bull', x: 2.5, z: -0.64 }],
   classroom_5: [{ id: 'pighero', x: -3.2, z: 2.66 }],
-  classroom_6: [{ id: 'bearA', x: -3.2, z: -0.94 }],
+  // 音乐室只有靠后两排课桌；原先的 z=-0.94 是空位，熊大会和 01 班三人组互相穿插。
+  classroom_6: [{ id: 'bearA', x: -3.2, z: 2.66 }],
   classroom_7: [{ id: 'bearB', x: 3, z: -0.84 }],
   classroom_8: [{ id: 'ultraman', x: 0, z: -0.84 }]
 }
