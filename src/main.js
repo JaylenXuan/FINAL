@@ -1041,7 +1041,14 @@ async function main() {
       }
     ]
   }
-  const minimap = createMinimap({ data: mapData, world, display: anchorDisplay })
+  const minimap = createMinimap({
+    data: mapData,
+    world,
+    display: anchorDisplay,
+    onJump: (anchor) => {
+      if (state.is(S.PLAY)) goTo(anchor.id)
+    }
+  })
 
   const classmates = new Classmates({
     scene,

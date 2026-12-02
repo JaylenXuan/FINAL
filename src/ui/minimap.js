@@ -5,6 +5,7 @@
 
 const NS = 'http://www.w3.org/2000/svg'
 const SIZE = 220
+const NORMAL_SIZE = 176
 const ANCHOR_COLOR = {
   a_classroom: '#ffd166',
   a_corridor: '#5fd3c4',
@@ -25,23 +26,23 @@ function roundedPath(x, y, w, h, r) {
   return `M${x + rr},${y} H${x + w - rr} Q${x + w},${y} ${x + w},${y + rr} V${y + h - rr} Q${x + w},${y + h} ${x + w - rr},${y + h} H${x + rr} Q${x},${y + h} ${x},${y + h - rr} V${y + rr} Q${x},${y} ${x + rr},${y} Z`
 }
 
-export function createMinimap({ data, world, display = null }) {
+export function createMinimap({ data, world, display = null, onJump = null }) {
   const host = document.createElement('div')
   host.id = 'minimap'
   Object.assign(host.style, {
     position: 'fixed',
     left: '16px',
     top: '16px',
-    width: `${SIZE}px`,
-    height: `${SIZE}px`,
-    borderRadius: '16px',
+    width: `${NORMAL_SIZE}px`,
+    height: `${NORMAL_SIZE}px`,
+    borderRadius: '14px',
     overflow: 'hidden',
     background: 'rgba(10,14,20,.94)',
     border: '1px solid rgba(220,232,244,.62)',
     boxShadow: '0 8px 28px rgba(0,0,0,.5)',
     zIndex: '60',
     transition: 'width .28s ease, height .28s ease, border-color .28s',
-    pointerEvents: 'none'
+    pointerEvents: 'auto'
   })
 
   const svg = svgEl('svg', { viewBox: `0 0 ${SIZE} ${SIZE}`, width: '100%', height: '100%' }, host)
@@ -104,7 +105,7 @@ export function createMinimap({ data, world, display = null }) {
 
   // 常驻时是 GTA 式局部雷达：以玩家为中心 260m，建筑看得清；
   // 死亡选点时再缩到全校区，让四个锚点都进画面。
-  function localView(center, span = 260) {
+  function localView(center, span = 170) {
     const h = span / 2
     return { minX: center.x - h, maxX: center.x + h, minZ: center.z - h, maxZ: center.z + h }
   }
@@ -273,9 +274,12 @@ export function createMinimap({ data, world, display = null }) {
       g.style.cursor = 'pointer'
       g.addEventListener('click', (e) => {
         e.stopPropagation()
-        if (!select) return
-        if (select.index === i) confirm()
-        else pick(i)
+        if (select) {
+          if (select.index === i) confirm()
+          else pick(i)
+          return
+        }
+        if (onJump) onJump(p.anchor)
       })
     }
   }
@@ -330,9 +334,19 @@ export function createMinimap({ data, world, display = null }) {
     const zone = playerRef?.zone || 'outdoor'
     builtZone = zone
     if (zone === 'outdoor') {
-      const center = { x: playerRef?.pos?.x || 0, z: playerRef?.pos?.z || 0 }
-      const map = makeMap(localView(center))
-      builtCenter = center
+      // 固定显示“学校那一片”：以锚点范围 + 120m 余量，四个锚点全部可点
+      const anchorPts = (world.anchorList || []).map((a) => anchorMapPoint(a))
+      const xs = anchorPts.map((p) => p.x)
+      const zs = anchorPts.map((p) => p.z)
+      const pad = 120
+      const view = {
+        minX: Math.min(...xs) - pad,
+        maxX: Math.max(...xs) + pad,
+        minZ: Math.min(...zs) - pad,
+        maxZ: Math.max(...zs) + pad
+      }
+      const map = makeMap(view)
+      builtCenter = null
       drawOutdoorBase(map)
       const points = (world.anchorList || []).map((a) => {
         const pt = anchorMapPoint(a)
@@ -405,6 +419,15 @@ export function createMinimap({ data, world, display = null }) {
       }, g)
       // 透明大热区：图标很小也能点
       svgEl('circle', { cx: p.x, cy: p.y, r: 15, fill: 'transparent' }, g)
+      const num = svgEl('text', {
+        x: p.x,
+        y: p.y + 2.6,
+        'text-anchor': 'middle',
+        fill: '#0b0f14',
+        'font-size': 7,
+        'font-weight': 800
+      }, g)
+      num.textContent = String(i + 1)
       const label = svgEl('text', {
         x: p.x,
         y: p.y + (i % 2 === 0 ? -14 : 22),
@@ -418,7 +441,7 @@ export function createMinimap({ data, world, display = null }) {
         'stroke-width': 3
       }, g)
       label.textContent = p.anchor.label || p.anchor.id
-      label.setAttribute('opacity', '0.9')
+      label.setAttribute('opacity', '0')
       g.style.cursor = 'pointer'
       g.addEventListener('click', (e) => {
         e.stopPropagation()
@@ -455,7 +478,7 @@ export function createMinimap({ data, world, display = null }) {
       m.dot.setAttribute('r', sel ? 6.4 : 5)
       m.ring.setAttribute('r', sel ? 13 : 8)
       m.ring.setAttribute('opacity', sel ? '1' : '.55')
-      m.label.setAttribute('opacity', sel ? '1' : '0.9')
+      m.label.setAttribute('opacity', sel ? '1' : '0')
       m.g.setAttribute('transform', sel ? `translate(${m.x} ${m.y}) scale(1.12) translate(${-m.x} ${-m.y})` : '')
     }
   }
@@ -525,10 +548,10 @@ export function createMinimap({ data, world, display = null }) {
   function setMode(next) {
     mode = next
     const big = mode === 'select'
-    host.style.width = big ? '520px' : `${SIZE}px`
-    host.style.height = big ? '520px' : `${SIZE}px`
+    host.style.width = big ? '520px' : `${NORMAL_SIZE}px`
+    host.style.height = big ? '520px' : `${NORMAL_SIZE}px`
     host.style.borderColor = big ? 'rgba(255,255,255,.95)' : 'rgba(220,232,244,.62)'
-    host.style.pointerEvents = big ? 'auto' : 'none'
+    host.style.pointerEvents = 'auto'
   }
 
   function update(player, camera = null) {
