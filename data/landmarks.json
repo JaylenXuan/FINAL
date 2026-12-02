@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "source": "P1 landmark proposal for A2 demo",
+    "generated": "2026-12-01",
+    "coordinateNote": "pos = [x,y,z] world meters; y is prop center (floor props use half height); room shell is 10x8x4, local x -5..5, local z -4..4, board at local z=-4; room origins are FARB + i*18 at z=FARB, FARB=5000.",
+    "avoid": "positions keep clear of the six desk boxes at local x -3/0/3 and z -1/1, and the podium at local z=-3"
+  },
+  "landmarks": [
+    {
+      "room": "classroom_2",
+      "prop": "exam_clock",
+      "pos": [5018.0, 2.8, 4996.05],
+      "size": [0.7, 0.7, 0.12],
+      "rotY": 0,
+      "note": "front wall above board; wall-mounted"
+    },
+    {
+      "room": "classroom_3",
+      "prop": "sofa",
+      "pos": [5032.1, 0.425, 5003.0],
+      "size": [2.0, 0.85, 0.9],
+      "rotY": 3.1416,
+      "note": "back-left corner, facing the room"
+    },
+    {
+      "room": "classroom_4",
+      "prop": "lab_bench",
+      "pos": [5050.2, 0.475, 4997.0],
+      "size": [1.4, 0.95, 0.7],
+      "rotY": 1.5708,
+      "note": "left-front corner, long side along the wall"
+    },
+    {
+      "room": "classroom_5",
+      "prop": "bookshelf",
+      "pos": [5067.5, 1.1, 5000.4],
+      "size": [0.5, 2.2, 2.4],
+      "rotY": 0,
+      "note": "along left wall; depth runs along z"
+    },
+    {
+      "room": "classroom_6",
+      "prop": "piano",
+      "pos": [5093.9, 0.55, 4997.2],
+      "size": [1.6, 1.1, 0.8],
+      "rotY": 3.1416,
+      "note": "right-front corner, keyboard faces room"
+    },
+    {
+      "room": "classroom_7",
+      "prop": "easel",
+      "pos": [5112.0, 0.85, 5002.8],
+      "size": [0.9, 1.7, 0.7],
+      "rotY": -0.7854,
+      "note": "back-right corner, angled toward room center"
+    },
+    {
+      "room": "classroom_8",
+      "prop": "projector_screen",
+      "pos": [5126.0, 2.2, 4996.1],
+      "size": [2.4, 1.4, 0.08],
+      "rotY": 0,
+      "note": "front wall above board; wall-mounted"
+    }
+  ]
+}

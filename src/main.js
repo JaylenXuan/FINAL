@@ -4,6 +4,7 @@ import { EventBus } from './core/eventbus.js'
 import { GameState, S } from './core/state.js'
 import { Director } from './core/director.js'
 import { buildWorld } from './world/builder.js'
+import { createLandmarks } from './world/landmarks.js'
 import { buildCampus } from './campus/world/campus.js'
 import { buildCampusOSM } from './campus/world/campus-osm.js'
 import { createSky } from './campus/world/sky.js'
@@ -76,6 +77,7 @@ async function main() {
   ])
   // 室外全校园 + 室内一间「真教室」：教室坐标摆在远处，和校园互不干扰
   let campusData = await loadJSON('/data/campus-osm.json').catch(() => null)
+  const landmarkData = await loadJSON('/data/landmarks.json').catch(() => null)
   const campusFallback = campusData ? null : await loadJSON('/data/campus.json')
   const useCampusOsm = !!campusData
   bootMark('json')
@@ -179,6 +181,9 @@ async function main() {
     bootMark('campus', performance.now() - tCampus)
     campusSource = 'blocks'
   }
+
+  // 7 间主题教室的标志物：数据驱动，位置来自 data/landmarks.json
+  const landmarkObjects = landmarkData ? createLandmarks(scene, landmarkData) : []
 
   // ?shadowMode=a：关掉 OSM 建筑投影，只保留角色/近景动态影（A/B 测试用）
   if (shadowMode === 'a') {
@@ -1512,6 +1517,7 @@ async function main() {
   /* ---------- 演示用调试钩子（控制台可直接调） ---------- */
   window.__campus = {
     player,
+    landmarks: landmarkObjects,
     bits,
     chaser,
     world,
