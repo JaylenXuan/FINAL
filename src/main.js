@@ -8,6 +8,7 @@ import { createLandmarks } from './world/landmarks.js'
 import { buildCampus } from './campus/world/campus.js'
 import { buildCampusOSM } from './campus/world/campus-osm.js'
 import { createSky } from './campus/world/sky.js'
+import { pavingTexture } from './campus/world/facade.js'
 import { Input } from './campus/player/input.js'
 import { Player } from './campus/player/player.js'
 import { CameraRig } from './campus/player/camera.js'
@@ -658,6 +659,33 @@ async function main() {
     // 门前铺装也参与踩地高度：不再出现人从水泥板上面穿过去、落回草地
     world.stepPads = world.stepPads || []
     world.stepPads.push({ x: siteX, z: zFront + 3.5, hx: 6.0, hz: 3.5, cos: 1, sin: 0, top: pathY })
+
+    /* ---------- 入口前场：铺装 + 路缘 + 花箱 ---------- */
+    const apronTex = pavingTexture()
+    apronTex.repeat.set(3.5, 2)
+    const apron = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 7),
+      new THREE.MeshStandardMaterial({ map: apronTex, roughness: 0.9 })
+    )
+    apron.rotation.x = -Math.PI / 2
+    apron.position.set(siteX, siteY + 0.02, zFront + 3.6)
+    apron.receiveShadow = true
+    scene.add(apron)
+
+    for (const sx of [-1, 1]) {
+      const planter = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.9), stone)
+      planter.position.set(siteX + sx * 5.2, siteY + 0.25, zFront + 2.2)
+      planter.castShadow = true
+      planter.receiveShadow = true
+      scene.add(planter)
+      const bush = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.42, 0),
+        new THREE.MeshStandardMaterial({ color: 0x4f7a4a, roughness: 0.9 })
+      )
+      bush.position.set(siteX + sx * 5.2, siteY + 0.72, zFront + 2.2)
+      bush.castShadow = true
+      scene.add(bush)
+    }
 
     /* ---------- 连接真实教学楼 B 的连廊 ---------- */
     // 实测：OSM 教学楼 B 北缘在 z=-148.4，入口翼背墙在 z=-130.1，
