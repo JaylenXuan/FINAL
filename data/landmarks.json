@@ -17,10 +17,10 @@
     {
       "room": "classroom_3",
       "prop": "sofa",
-      "pos": [5032.1, 0.425, 5003.0],
+      "pos": [5033.3, 0.425, 5003.4],
       "size": [2.0, 0.85, 0.9],
       "rotY": 3.1416,
-      "note": "back-left corner, facing the room"
+      "note": "back-left corner, facing the room; shifted toward room center to clear the club-side cabinet and door"
     },
     {
       "room": "classroom_4",
@@ -34,25 +34,25 @@
       "room": "classroom_5",
       "prop": "bookshelf",
       "pos": [5067.5, 1.1, 5000.4],
-      "size": [0.5, 2.2, 2.4],
-      "rotY": 0,
-      "note": "along left wall; depth runs along z"
+      "size": [2.4, 2.2, 0.5],
+      "rotY": 1.5708,
+      "note": "along left wall; long side runs along z, open shelves face the room (+X)"
     },
     {
       "room": "classroom_6",
       "prop": "piano",
       "pos": [5093.9, 0.55, 4997.2],
       "size": [1.6, 1.1, 0.8],
-      "rotY": 3.1416,
-      "note": "right-front corner, keyboard faces room"
+      "rotY": 0,
+      "note": "right-front corner, keyboard faces the room (+Z)"
     },
     {
       "room": "classroom_7",
       "prop": "easel",
       "pos": [5112.0, 0.85, 5002.8],
       "size": [0.9, 1.7, 0.7],
-      "rotY": -0.7854,
-      "note": "back-right corner, angled toward room center"
+      "rotY": -2.18,
+      "note": "back-right corner, canvas faces room center"
     },
     {
       "room": "classroom_8",
