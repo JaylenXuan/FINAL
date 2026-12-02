@@ -664,13 +664,29 @@ async function main() {
     const apronTex = pavingTexture()
     apronTex.repeat.set(3.5, 2)
     const apron = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 7),
+      new THREE.BoxGeometry(14, 0.18, 7),
       new THREE.MeshStandardMaterial({ map: apronTex, roughness: 0.9 })
     )
-    apron.rotation.x = -Math.PI / 2
-    apron.position.set(siteX, siteY + 0.02, zFront + 3.6)
+    // 用有厚度的台面，避免坡地上露出一条“灰色薄片”
+    apron.position.set(siteX, siteY - 0.07, zFront + 3.6)
     apron.receiveShadow = true
+    apron.castShadow = true
     scene.add(apron)
+
+    // 石质路缘框：把台面和草地的交界收成一条可读的边
+    const curbY = siteY + 0.06
+    for (const [w, d, x, z] of [
+      [14.4, 0.22, 0, zFront + 7.05],
+      [14.4, 0.22, 0, zFront + 0.15],
+      [0.22, 7.2, -7.1, zFront + 3.6],
+      [0.22, 7.2, 7.1, zFront + 3.6]
+    ]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), stone)
+      curb.position.set(siteX + x, curbY, z)
+      curb.castShadow = true
+      curb.receiveShadow = true
+      scene.add(curb)
+    }
 
     for (const sx of [-1, 1]) {
       const planter = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.9), stone)
@@ -1065,17 +1081,21 @@ async function main() {
   onGateOpen(() => setTimeout(() => classmates.preload(), 1200))
 
   // 校园 3D 卡通角色：室外在路上走，教室内坐在课桌椅前，靠近按 E 聊天
-  const characters = new CampusCharacters({
-    scene,
-    world,
-    player,
-    bits,
-    state,
-    ui,
-    audio,
-    rooms: classroomData?.rooms || [],
-    classEntrance
-  })
+  // 街上的卡通角色默认关闭（等同学重做形象）；?streetChars=1 才启用
+  const characters =
+    params.get('streetChars') === '1'
+      ? new CampusCharacters({
+          scene,
+          world,
+          player,
+          bits,
+          state,
+          ui,
+          audio,
+          rooms: classroomData?.rooms || [],
+          classEntrance
+        })
+      : { update() {}, tryTalk() { return false }, promptText() { return '' } }
 
   // 课堂题选项：鼠标点 = 数字键
   document.querySelectorAll('#classq .opt').forEach((el) => {
