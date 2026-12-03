@@ -10,6 +10,7 @@ import { buildCampusOSM } from './campus/world/campus-osm.js'
 import { createSky } from './campus/world/sky.js'
 import { pavingTexture } from './campus/world/facade.js'
 import { buildLibraryGate } from './campus/world/library-gate.js'
+import { buildAvenue } from './campus/world/avenue.js'
 import { Input } from './campus/player/input.js'
 import { Player } from './campus/player/player.js'
 import { CameraRig } from './campus/player/camera.js'
@@ -211,6 +212,9 @@ async function main() {
     min: new THREE.Vector3(-306.0, 0, -198.2),
     max: new THREE.Vector3(-304.9, 12, -175.8)
   })
+
+  // 百万大道中段：图书馆与教学楼 C 之间，草坪 + 横向石板路 + 少量树
+  buildAvenue(scene, { x: -277, z0: -232, z1: -150, width: 38, heightAt })
 
   // ?shadowMode=a：关掉 OSM 建筑投影，只保留角色/近景动态影（A/B 测试用）
   if (shadowMode === 'a') {
