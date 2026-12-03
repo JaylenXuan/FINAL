@@ -35,6 +35,7 @@ export class Classmates {
 
     this._tmp = new THREE.Vector3()
     this._build()
+    this._addDeskColliders()
     // 01 班固定保留原来的三人组；鲸鱼娘的 VRM 只加载一次，离开教室时缓存复用。
     this._whaleStarted = true
     this._whaleTimer = 0
@@ -87,6 +88,29 @@ export class Classmates {
     }
     // 10 个参考形象只建一次，教室里每次随机把其中 3 个挂到座位上。
     this._buildRoster()
+  }
+
+  /** 三张课桌是角色组的一部分，原先只有模型没有碰撞体，玩家能直接穿过去。 */
+  _addDeskColliders() {
+    const desks = [
+      { x: -3.2, z: -0.45 },
+      { x: 0, z: -1.15 },
+      { x: 3.2, z: -0.45 }
+    ]
+    for (const room of this.rooms) {
+      const zone = this.world?.zones?.[room.id]
+      if (!zone || !Array.isArray(zone.colliders) || !room.origin) continue
+      const [ox, oy, oz] = room.origin
+      for (const d of desks) {
+        // 桌面 1.15 x 0.56，位于角色组本地 z=+0.62
+        const cx = ox + d.x
+        const cz = oz + d.z + 0.62
+        zone.colliders.push({
+          min: new THREE.Vector3(cx - 0.575, oy, cz - 0.28),
+          max: new THREE.Vector3(cx + 0.575, oy + 0.74, cz + 0.28)
+        })
+      }
+    }
   }
 
   _buildRoster() {
@@ -395,7 +419,7 @@ export class Classmates {
     seat.castShadow = true
     g.add(seat)
     const back = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.07), mat)
-    back.position.set(0, this.seatH + 0.36, -0.245)
+    back.position.set(0, this.seatH + 0.36, -0.40)
     back.castShadow = true
     g.add(back)
     for (const [x, z] of [[-0.24, -0.2], [0.24, -0.2], [-0.24, 0.2], [0.24, 0.2]]) {

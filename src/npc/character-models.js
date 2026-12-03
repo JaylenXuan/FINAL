@@ -9,11 +9,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
  * 这里额外在屁股后面补一个小尾巴。
  */
 const ASSETS = {
-  grubB: { url: '/models/characters/naiwa-single.glb', type: 'glb', height: 0.96, color: null },
-  dino: { url: '/models/characters/nailong.fbx', type: 'fbx', height: 1.04, color: 0xf0a23c },
-  capyA: { url: '/models/characters/hippo.fbx', type: 'fbx', height: 0.98, color: 0xe8bd58 },
-  bullA: { url: '/models/characters/plush.fbx', type: 'fbx', height: 1.04, color: 0xe6b64f, biggestOnly: true },
-  rooA: { url: '/models/characters/rabbit-clean.glb', type: 'glb', height: 0.90, color: null }
+  grubB: { url: '/models/characters/naiwa-single.glb', type: 'glb', height: 1.02, color: null },
+  dino: { url: '/models/characters/nailong.fbx', type: 'fbx', height: 1.10, color: 0xf0a23c },
+  capyA: { url: '/models/characters/hippo.fbx', type: 'fbx', height: 1.04, color: 0xe8bd58 },
+  bullA: { url: '/models/characters/plush.fbx', type: 'fbx', height: 1.10, color: 0xe6b64f, biggestOnly: true },
+  rooA: { url: '/models/characters/rabbit-clean.glb', type: 'glb', height: 0.96, color: null }
 }
 
 const cache = new Map()
@@ -143,7 +143,47 @@ function tintAndDetail(root, id, color, height) {
   const creamMat = new THREE.MeshStandardMaterial({ color: 0xf7e2b3, roughness: 0.8 })
 
   // GLB 的材质/贴图保留；FBX 统一上色。
-  // 不在模型外面叠加独立五官：静态模型没有骨骼/纹理对齐信息，叠上去会漂浮。
+  const box0 = new THREE.Box3().setFromObject(root)
+  const size0 = box0.getSize(new THREE.Vector3())
+  const c0 = box0.getCenter(new THREE.Vector3())
+  const eyeShape = new THREE.SphereGeometry(1, 14, 10)
+  const addEye = (side, xFrac, yFrac, r, irisColor) => {
+    const x = side * size0.x * xFrac
+    const y = box0.min.y + size0.y * yFrac
+    const z = box0.max.z - size0.z * 0.012
+    const iris = new THREE.MeshStandardMaterial({ color: irisColor, roughness: 0.3 })
+    add(eyeShape, eyeMat, x, y, z, r, r, r * 0.72)
+    add(eyeShape, iris, x, y, z + r * 0.52, r * 0.62, r * 0.62, r * 0.42)
+    add(eyeShape, pupilMat, x, y, z + r * 0.78, r * 0.32, r * 0.32, r * 0.24)
+    // 高光让眼睛有神，避免像泥塑。
+    add(eyeShape, eyeMat, x + r * 0.2, y + r * 0.24, z + r * 0.9, r * 0.13, r * 0.13, r * 0.08)
+  }
+
+  // FBX 没有脸部贴图，补一对眼睛和口鼻，否则整张脸像泥塑。
+  if (id === 'dino') {
+    addEye(-1, 0.15, 0.76, 0.043, 0x3f7d49)
+    addEye(1, 0.15, 0.76, 0.043, 0x3f7d49)
+    // 嘴线在头下部，不能贴到胸前。
+    add(new THREE.SphereGeometry(1, 10, 8), darkMat, 0, box0.min.y + size0.y * 0.64, box0.max.z - size0.z * 0.02, 0.035, 0.010, 0.018)
+  } else if (id === 'capyA') {
+    addEye(-1, 0.16, 0.69, 0.045, 0x2c6e8f)
+    addEye(1, 0.16, 0.69, 0.045, 0x2c6e8f)
+    add(new THREE.SphereGeometry(1, 14, 10), orangeMat, 0, box0.min.y + size0.y * 0.55, box0.max.z - size0.z * 0.01, 0.17, 0.10, 0.075)
+    add(new THREE.SphereGeometry(1, 8, 6), darkMat, -0.06, box0.min.y + size0.y * 0.57, box0.max.z + 0.055, 0.014, 0.014, 0.012)
+    add(new THREE.SphereGeometry(1, 8, 6), darkMat, 0.06, box0.min.y + size0.y * 0.57, box0.max.z + 0.055, 0.014, 0.014, 0.012)
+  } else if (id === 'bullA') {
+    addEye(-1, 0.15, 0.76, 0.044, 0x3a2721)
+    addEye(1, 0.15, 0.76, 0.044, 0x3a2721)
+    add(new THREE.SphereGeometry(1, 14, 10), pinkMat, 0, box0.min.y + size0.y * 0.64, box0.max.z - size0.z * 0.01, 0.20, 0.095, 0.075)
+    add(new THREE.SphereGeometry(1, 8, 6), darkMat, -0.065, box0.min.y + size0.y * 0.66, box0.max.z + 0.055, 0.016, 0.016, 0.012)
+    add(new THREE.SphereGeometry(1, 8, 6), darkMat, 0.065, box0.min.y + size0.y * 0.66, box0.max.z + 0.055, 0.016, 0.016, 0.012)
+    // 角尖补深棕色，避免整只牛一个色块。
+    for (const side of [-1, 1]) {
+      const horn = add(new THREE.ConeGeometry(0.045, 0.16, 10), darkMat, side * size0.x * 0.17, box0.min.y + size0.y * 0.85, 0)
+      horn.rotation.z = side * 0.5
+    }
+  }
+
   if (id === 'grubB') {
     // 奶蛙：模型自带颜色；补一条屁股后面的尾巴（原模型尾巴位置在身前）
     const tailMat = new THREE.MeshStandardMaterial({ color: 0xf2d47a, roughness: 0.85 })
