@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { loadClassroomModel } from './character-models.js'
 
 /**
  * 下课后留在教室的三个同学：鲸鱼娘（VRM）+ 奶龙 / 奶蛙（透明立牌兜底）。
@@ -39,6 +40,29 @@ export class Classmates {
     this._whaleTimer = 0
     this.whaleScene = null
     this.whaleVrm = null
+    // 用户提供的 5 个角色 GLB/FBX：后台加载，加载完成后替换程序化占位模型。
+    this._loadSuppliedModels()
+  }
+
+  async _loadSuppliedModels() {
+    for (const id of this.rosterIds) {
+      const model = await loadClassroomModel(id)
+      if (!model) continue
+      const old = this.roster.get(id)
+      if (old && old.parent) old.parent.remove(old)
+      model.visible = false
+      this.scene.add(model)
+      this.roster.set(id, model)
+      const cm = this.list.find((c) => c.character === id)
+      if (cm) {
+        if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
+        model.position.set(0, 0, 0)
+        model.rotation.set(0, 0, 0)
+        model.visible = true
+        cm.object = model
+        cm.group.add(model)
+      }
+    }
   }
 
   _build() {
