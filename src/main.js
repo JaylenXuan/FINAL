@@ -296,8 +296,8 @@ async function main() {
   // 百万大道：图书馆—教学楼 C—行政楼之间的整段轴线，草坪与石板路统一
   buildAvenue(scene, { x: -268, z0: -240, z1: -150, width: 20, heightAt })
 
-  // 图书馆东立面前的镜面水池：南北向长条，紧贴图书馆，大道草坪退到水池东侧
-  buildReflectingPool(scene, { x: -291, z: -195, length: 88, width: 9, heightAt })
+  // 图书馆东南侧的镜面水池：按卫星图斜向摆放（西北—东南）
+  buildReflectingPool(scene, { x: -322, z: -152, length: 48, width: 8, rotY: Math.PI / 4, heightAt })
 
   // 水池东侧的柱廊：图书馆与教学楼之间的有顶连廊
   const colonnade = buildColonnade(scene, { x: -282, z0: -235, z1: -160, width: 5.6, height: 4.3, heightAt })
