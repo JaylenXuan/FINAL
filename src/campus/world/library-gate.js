@@ -79,10 +79,22 @@ export function buildLibraryGate(scene, { x, z, rotationY = Math.PI / 2, heightA
   const depth = 0.35
   const stepPads = []
 
-  // 石阶：从外(低)到门口(高)
-  for (let i = 0; i < steps; i++) {
+  // 石阶：下段 → 中间外挑平台 → 上段（按照片）
+  const half = 17
+  const landDepth = 3.0
+  for (let i = 0; i < half; i++) {
     const top = rise * (i + 1)
-    const zc = 0.4 + (steps - 1 - i) * depth
+    const zc = 0.4 + landDepth + (half - 1 - i) * depth
+    g.add(box(W + 1.2, top, depth * 1.06, i % 2 ? MAT.stone : MAT.stoneDark, 0, top / 2, zc))
+    stepPads.push({ localZ: zc, half: depth * 0.55, top: baseY + top })
+  }
+  // 中间平台：向外挑出，宽于上下两段
+  const midY = rise * half
+  g.add(box(W + 3.0, midY, landDepth, MAT.stone, 0, midY / 2, 0.4 + landDepth / 2))
+  stepPads.push({ localZ: 0.4 + landDepth / 2, half: landDepth / 2, top: baseY + midY })
+  for (let i = 0; i < half; i++) {
+    const top = rise * (half + i + 1)
+    const zc = 0.4 + (half - 1 - i) * depth
     g.add(box(W + 1.2, top, depth * 1.06, i % 2 ? MAT.stone : MAT.stoneDark, 0, top / 2, zc))
     stepPads.push({ localZ: zc, half: depth * 0.55, top: baseY + top })
   }

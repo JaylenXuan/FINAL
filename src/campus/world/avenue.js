@@ -123,13 +123,14 @@ export function buildAvenue(scene, { x, z0, z1, width = 38, heightAt }) {
     }
   }
 
-  // 2026 标牌：贴在图书馆东南角草坡上，离图书馆更近
-  const signX = x - 32
-  const signZ = z0 + 78
+  // 2026 标牌：放在图书馆大门台阶前的铺装上，面朝东侧大道
+  const signX = -296
+  const signZ = -187
   const sy = h(signX, signZ)
-  g.add(box(4.8, 0.5, 1.3, MAT.signBase, signX, sy + 0.25, signZ))
+  g.add(box(1.3, 0.5, 4.8, MAT.signBase, signX, sy + 0.25, signZ))
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.2), new THREE.MeshBasicMaterial({ map: signTexture(), transparent: true }))
-  sign.position.set(signX, sy + 1.55, signZ + 0.66)
+  sign.position.set(signX + 0.66, sy + 1.55, signZ)
+  sign.rotation.y = Math.PI / 2
   g.add(sign)
 
   scene.add(g)
