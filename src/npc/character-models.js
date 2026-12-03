@@ -134,53 +134,93 @@ function tintAndDetail(root, id, color, height) {
     root.add(m)
     return m
   }
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })
-  const irisMat = new THREE.MeshStandardMaterial({ color: 0x3f7d49, roughness: 0.3 })
-  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x101312, roughness: 0.2 })
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x3f2a1f, roughness: 0.8 })
-  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xe97b2f, roughness: 0.75 })
-  const pinkMat = new THREE.MeshStandardMaterial({ color: 0xe9a5a2, roughness: 0.8 })
-  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf7e2b3, roughness: 0.8 })
 
-  // GLB 的材质/贴图保留；FBX 统一上色。
+  // FBX 没有贴图，也没有独立眼白/眼瞳；保留原模型眼窝，
+  // 只在眼窝位置贴一张很小的眼睛贴片，不再往脸上叠漂浮的球体。
   const box0 = new THREE.Box3().setFromObject(root)
   const size0 = box0.getSize(new THREE.Vector3())
-  const c0 = box0.getCenter(new THREE.Vector3())
-  const eyeShape = new THREE.SphereGeometry(1, 14, 10)
-  const addEye = (side, xFrac, yFrac, r, irisColor) => {
-    const x = side * size0.x * xFrac
-    const y = box0.min.y + size0.y * yFrac
-    const z = box0.max.z - size0.z * 0.012
-    const iris = new THREE.MeshStandardMaterial({ color: irisColor, roughness: 0.3 })
-    add(eyeShape, eyeMat, x, y, z, r, r, r * 0.72)
-    add(eyeShape, iris, x, y, z + r * 0.52, r * 0.62, r * 0.62, r * 0.42)
-    add(eyeShape, pupilMat, x, y, z + r * 0.78, r * 0.32, r * 0.32, r * 0.24)
-    // 高光让眼睛有神，避免像泥塑。
-    add(eyeShape, eyeMat, x + r * 0.2, y + r * 0.24, z + r * 0.9, r * 0.13, r * 0.13, r * 0.08)
-  }
+  const center0 = box0.getCenter(new THREE.Vector3())
+  const base = new THREE.Color(color ?? 0xffffff)
+  const dark = new THREE.Color(0x2b2118)
+  const paint = new THREE.Color()
+  root.updateMatrixWorld(true)
+  root.traverse((mesh) => {
+    if (!mesh.isMesh) return
+    const pos = mesh.geometry.attributes.position
+    if (!pos) return
+    const colors = new Float32Array(pos.count * 3)
+    const v = new THREE.Vector3()
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i)
+      mesh.localToWorld(v)
+      const x = (v.x - center0.x) / size0.x
+      const y = (v.y - box0.min.y) / size0.y
+      paint.copy(base)
+      // 牛角/牛蹄单独压深，其余保持原模型体型。
+      if (id === 'bullA' && y > 0.80 && Math.abs(x) > 0.16) paint.copy(dark)
+      if (id === 'bullA' && y < 0.10) paint.copy(dark)
+      colors[i * 3] = paint.r
+      colors[i * 3 + 1] = paint.g
+      colors[i * 3 + 2] = paint.b
+    }
+    mesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    mesh.material = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.72,
+      metalness: 0.02
+    })
+  })
 
-  // FBX 没有脸部贴图，补一对眼睛和口鼻，否则整张脸像泥塑。
-  if (id === 'dino') {
-    addEye(-1, 0.15, 0.76, 0.043, 0x3f7d49)
-    addEye(1, 0.15, 0.76, 0.043, 0x3f7d49)
-    // 嘴线在头下部，不能贴到胸前。
-    add(new THREE.SphereGeometry(1, 10, 8), darkMat, 0, box0.min.y + size0.y * 0.64, box0.max.z - size0.z * 0.02, 0.035, 0.010, 0.018)
-  } else if (id === 'capyA') {
-    addEye(-1, 0.16, 0.69, 0.045, 0x2c6e8f)
-    addEye(1, 0.16, 0.69, 0.045, 0x2c6e8f)
-    add(new THREE.SphereGeometry(1, 14, 10), orangeMat, 0, box0.min.y + size0.y * 0.55, box0.max.z - size0.z * 0.01, 0.17, 0.10, 0.075)
-    add(new THREE.SphereGeometry(1, 8, 6), darkMat, -0.06, box0.min.y + size0.y * 0.57, box0.max.z + 0.055, 0.014, 0.014, 0.012)
-    add(new THREE.SphereGeometry(1, 8, 6), darkMat, 0.06, box0.min.y + size0.y * 0.57, box0.max.z + 0.055, 0.014, 0.014, 0.012)
-  } else if (id === 'bullA') {
-    addEye(-1, 0.15, 0.76, 0.044, 0x3a2721)
-    addEye(1, 0.15, 0.76, 0.044, 0x3a2721)
-    add(new THREE.SphereGeometry(1, 14, 10), pinkMat, 0, box0.min.y + size0.y * 0.64, box0.max.z - size0.z * 0.01, 0.20, 0.095, 0.075)
-    add(new THREE.SphereGeometry(1, 8, 6), darkMat, -0.065, box0.min.y + size0.y * 0.66, box0.max.z + 0.055, 0.016, 0.016, 0.012)
-    add(new THREE.SphereGeometry(1, 8, 6), darkMat, 0.065, box0.min.y + size0.y * 0.66, box0.max.z + 0.055, 0.016, 0.016, 0.012)
-    // 角尖补深棕色，避免整只牛一个色块。
+  const eyeProfiles = {
+    dino: { y: 0.71, x: 0.11, r: 0.030, iris: '#3f7d49' },
+    capyA: { y: 0.68, x: 0.15, r: 0.031, iris: '#2c6e8f' },
+    bullA: { y: 0.74, x: 0.06, r: 0.028, iris: '#3a2721' }
+  }
+  const eyeProfile = eyeProfiles[id]
+  if (eyeProfile) {
+    const eyeTexture = (irisColor) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 128
+      const g = canvas.getContext('2d')
+      g.clearRect(0, 0, 128, 128)
+      g.fillStyle = '#ffffff'
+      g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill()
+      g.fillStyle = irisColor
+      g.beginPath(); g.arc(64, 64, 34, 0, Math.PI * 2); g.fill()
+      g.fillStyle = '#11100e'
+      g.beginPath(); g.arc(64, 64, 17, 0, Math.PI * 2); g.fill()
+      g.fillStyle = 'rgba(255,255,255,.92)'
+      g.beginPath(); g.arc(51, 47, 7, 0, Math.PI * 2); g.fill()
+      const tex = new THREE.CanvasTexture(canvas)
+      tex.colorSpace = THREE.SRGBColorSpace
+      return tex
+    }
+    const tex = eyeTexture(eyeProfile.iris)
+    const eyeMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      side: THREE.DoubleSide
+    })
+    root.updateMatrixWorld(true)
+    const ray = new THREE.Raycaster()
+    const from = new THREE.Vector3()
+    const dir = new THREE.Vector3(0, 0, -1)
     for (const side of [-1, 1]) {
-      const horn = add(new THREE.ConeGeometry(0.045, 0.16, 10), darkMat, side * size0.x * 0.17, box0.min.y + size0.y * 0.85, 0)
-      horn.rotation.z = side * 0.5
+      const ex = side * size0.x * eyeProfile.x
+      const ey = box0.min.y + size0.y * eyeProfile.y
+      from.set(ex, ey, box0.max.z + 1)
+      ray.set(from, dir)
+      const hit = ray.intersectObject(root, true)[0]
+      // 贴片必须贴在眼窝的表面，不能用全身最大 z，否则会浮在身体前方。
+      const ez = hit ? hit.point.z + 0.002 : box0.max.z + 0.001
+      const eye = new THREE.Mesh(new THREE.CircleGeometry(eyeProfile.r, 24), eyeMat)
+      eye.position.set(ex, ey, ez)
+      eye.renderOrder = 4
+      eye.userData.noMerge = true
+      root.add(eye)
     }
   }
 
