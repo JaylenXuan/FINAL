@@ -34,42 +34,256 @@ export class Classmates {
 
     this._tmp = new THREE.Vector3()
     this._build()
-    // 12MB 的 VRM 不阻塞冷启动：进教室或 5 秒后再拉
-    this._whaleStarted = false
+    // 新版教室同学都是程序化 3D，不再需要 12MB VRM；保留旧方法但不再加载
+    this._whaleStarted = true
     this._whaleTimer = 0
   }
 
   _build() {
     const [ox, oy, oz] = this.origin
-    // 三个人的座位相对房间中心固定；换教室时整组搬过去。
-    // 站位从左到右：鲸鱼娘、奶蛙、奶龙，后排也留一组视觉纵深。
-    const defs = [
-      // baseRotY: 可选固定朝向（弧度）；默认 null，继续跟随玩家/镜头动态转向
-      { id: 'cm_whale', name: '鲸鱼娘', line: 'CM_1', lines: ['CM_1', 'CM_1B', 'CM_1C'], kind: 'vrm', pos: [-3.25, 0, -0.35], baseRotY: null },
-      { id: 'cm_nailong', name: '奶龙', line: 'CM_2', lines: ['CM_2', 'CM_2B', 'CM_2C'], kind: 'mascot', pos: [3.25, 0, -0.35], baseRotY: null },
-      { id: 'cm_naiwa', name: '奶蛙', line: 'CM_3', lines: ['CM_3', 'CM_3B', 'CM_3C'], kind: 'mascot', pos: [1.65, 0, -1.25], baseRotY: null }
+    // 每个教室固定三把椅子/三张桌子；具体坐哪三个形象由 _assignRoom 随机抽。
+    const slots = [
+      { id: 'cm_slot_a', pos: [-3.2, 0, -0.45] },
+      { id: 'cm_slot_b', pos: [0, 0, -1.15] },
+      { id: 'cm_slot_c', pos: [3.2, 0, -0.45] }
     ]
-    for (const d of defs) {
+    for (const d of slots) {
       const g = new THREE.Group()
       g.position.set(ox + d.pos[0], oy + d.pos[1], oz + d.pos[2])
       g.visible = false
       this.scene.add(g)
-      const cm = { ...d, group: g, object: null, baseY: oy + d.pos[1], chair: null }
+      const cm = { ...d, name: '', line: 'CM_1', lines: ['CM_1'], baseRotY: null, group: g, object: null, baseY: oy + d.pos[1], chair: null }
       cm.chair = this._chair()
       g.add(cm.chair)
-      // 桌子放在人物和镜头之间，挡住腿；远看就是三个人坐在课桌前
       cm.desk = this._desk()
       g.add(cm.desk)
-      if (d.kind === 'vrm') {
-        cm.object = this._placeholder()
-        g.add(cm.object)
-      } else if (d.kind === 'mascot') {
-        this._mascot(cm)
-      } else {
-        this._billboard(cm)
-      }
       this.list.push(cm)
     }
+    // 10 个参考形象只建一次，教室里每次随机把其中 3 个挂到座位上。
+    this._buildRoster()
+  }
+
+  _buildRoster() {
+    this.rosterIds = ['grubA', 'grubB', 'dino', 'cat', 'capyA', 'capyB', 'bullA', 'bullB', 'rooA', 'rooB']
+    this.roster = new Map()
+    for (const id of this.rosterIds) {
+      const g = this._buildCharacter(id)
+      g.visible = false
+      this.scene.add(g)
+      this.roster.set(id, g)
+    }
+  }
+
+  _assignRoom(room) {
+    if (!room) return
+    const ids = [...this.rosterIds]
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    }
+    const picks = ids.slice(0, 3)
+    this.list.forEach((cm, i) => {
+      const id = picks[i]
+      const proto = this.roster.get(id)
+      if (!proto) return
+      if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
+      cm.object = proto
+      cm.character = id
+      cm.name = this._characterName(id)
+      proto.position.set(0, 0, 0)
+      proto.rotation.set(0, 0, 0)
+      proto.visible = true
+      cm.group.add(proto)
+    })
+  }
+
+  _characterName(id) {
+    const names = {
+      grubA: '豆豆', grubB: '芽芽', dino: '小角龙', cat: '小咪',
+      capyA: '橘子', capyB: '小橘', bullA: '牛牛', bullB: '哞哞',
+      rooA: '跳跳', rooB: '袋袋'
+    }
+    return names[id] || id
+  }
+
+  _charEyePair(g, y, z, size = 1, iris = 0x4c8a45, x = 0.15) {
+    this._mascotEye(g, -x, y, z, size, iris)
+    this._mascotEye(g, x, y, z, size, iris)
+  }
+
+  _charMouth(g, y, z, w = 0.16, color = 0x5b3b1e) {
+    this._mascotPart(g, 'box', color, [0, y, z], [w, 0.018, 0.018])
+  }
+
+  _charBody(g, {
+    body, belly, headY = 1.24, bodyY = 0.72,
+    bodyScale = [0.44, 0.5, 0.38], headScale = [0.46, 0.41, 0.4],
+    bellyScale = [0.3, 0.35, 0.08], eyeY = 1.28, eyeZ = 0.34,
+    eyeSize = 1, iris = 0x4c8a45, eyeX = 0.15, legs = true
+  }) {
+    this._mascotPart(g, 'sphere', body, [0, bodyY, 0], bodyScale)
+    if (belly) this._mascotPart(g, 'sphere', belly, [0, bodyY - 0.03, bodyScale[2] + 0.02], bellyScale)
+    this._mascotPart(g, 'sphere', body, [0, headY, 0.02], headScale)
+    this._charEyePair(g, eyeY, eyeZ, eyeSize, iris, eyeX)
+    if (legs) this._mascotSeatedLegs(g, body, 0.54, 0.03)
+  }
+
+  _charArms(g, body, hand = 0x8e5a2f, pose = 'lap') {
+    for (const side of [-1, 1]) {
+      const shoulder = new THREE.Vector3(side * 0.37, 1.03, 0.04)
+      if (pose === 'cheek') {
+        const elbow = new THREE.Vector3(side * 0.55, 0.94, 0.18)
+        const handP = new THREE.Vector3(side * 0.3, 1.16, 0.32)
+        this._mascotLimb(g, body, shoulder, elbow, 0.072)
+        this._mascotLimb(g, body, elbow, handP, 0.06)
+        this._mascotPart(g, 'sphere', hand, [handP.x, handP.y, handP.z], [0.075, 0.06, 0.055])
+      } else {
+        const elbow = new THREE.Vector3(side * 0.5, 0.84, 0.2)
+        const handP = new THREE.Vector3(side * 0.26, 0.78, 0.36)
+        this._mascotLimb(g, body, shoulder, elbow, 0.075)
+        this._mascotLimb(g, body, elbow, handP, 0.06)
+        this._mascotPart(g, 'sphere', hand, [handP.x, handP.y, handP.z], [0.08, 0.065, 0.06])
+      }
+    }
+  }
+
+  _charHorn(g, x, y, z, color = 0xe9d6a8, s = 1, rotZ = 0.25) {
+    this._mascotPart(g, 'cone', color, [x, y, z], [0.09 * s, 0.2 * s, 0.09 * s], [0, 0, rotZ])
+  }
+
+  _charTail(g, color, y = 0.48, z = -0.38, s = 1) {
+    this._mascotPart(g, 'cone', color, [0, y, z], [0.1 * s, 0.42 * s, 0.1 * s], [1.15, 0, 0])
+  }
+
+  _buildCharacter(id) {
+    const g = new THREE.Group()
+    g.scale.setScalar(0.82)
+    g.position.y = 0.06
+
+    if (id === 'grubA' || id === 'grubB') {
+      const body = 0xf0c93a
+      const belly = 0xf8efc9
+      const green = 0x5f8f42
+      this._charBody(g, { body, belly, headY: 1.24, bodyY: 0.7, bodyScale: [0.46, 0.5, 0.4], headScale: [0.49, 0.42, 0.42], bellyScale: [0.3, 0.36, 0.08], eyeY: 1.3, eyeZ: 0.37, eyeSize: 1.1 })
+      this._charArms(g, body, 0x9b7b36, 'cheek')
+      this._charMouth(g, 1.17, 0.4, 0.15, 0x6b4a20)
+      if (id === 'grubA') {
+        this._mascotLimb(g, green, new THREE.Vector3(-0.12, 1.6, 0.02), new THREE.Vector3(-0.22, 1.82, 0.02), 0.035)
+        this._mascotLimb(g, green, new THREE.Vector3(0.12, 1.6, 0.02), new THREE.Vector3(0.22, 1.82, 0.02), 0.035)
+        this._mascotPart(g, 'sphere', green, [-0.22, 1.84, 0.02], [0.07, 0.07, 0.07])
+        this._mascotPart(g, 'sphere', green, [0.22, 1.84, 0.02], [0.07, 0.07, 0.07])
+      } else {
+        this._mascotPart(g, 'cone', green, [0, 1.63, 0.02], [0.13, 0.2, 0.04], [0, 0, -0.2])
+        this._mascotPart(g, 'sphere', green, [-0.04, 1.8, 0.02], [0.08, 0.11, 0.035])
+      }
+      for (const side of [-1, 1]) {
+        this._mascotPart(g, 'sphere', body, [side * 0.23, 0.1, 0.25], [0.11, 0.075, 0.16])
+      }
+      return g
+    }
+
+    if (id === 'dino') {
+      const body = 0xf1b93a
+      const belly = 0xf8e7b8
+      const horn = 0xe9d6a8
+      this._charBody(g, { body, belly, headY: 1.24, bodyY: 0.7, bodyScale: [0.43, 0.49, 0.38], headScale: [0.44, 0.42, 0.42], eyeY: 1.28, eyeZ: 0.36, eyeSize: 1.15, iris: 0x37834a })
+      this._charArms(g, body, 0x8b6338)
+      this._charHorn(g, -0.22, 1.55, 0.02, horn, 0.9, -0.22)
+      this._charHorn(g, 0.22, 1.55, 0.02, horn, 0.9, 0.22)
+      this._mascotPart(g, 'sphere', body, [0, 1.15, 0.35], [0.22, 0.13, 0.17])
+      this._mascotPart(g, 'sphere', 0x5a2e20, [0, 1.12, 0.46], [0.13, 0.08, 0.045])
+      this._mascotPart(g, 'sphere', 0xce5f55, [0, 1.08, 0.475], [0.07, 0.035, 0.025])
+      this._charTail(g, body, 0.48, -0.38, 1.05)
+      for (const side of [-1, 1]) {
+        this._mascotPart(g, 'sphere', 0x8b6338, [side * 0.24, 0.08, 0.47], [0.1, 0.06, 0.15])
+      }
+      return g
+    }
+
+    if (id === 'cat') {
+      const body = 0xf1c83c
+      const belly = 0xf8edc0
+      this._charBody(g, { body, belly, headY: 1.24, bodyY: 0.7, bodyScale: [0.42, 0.48, 0.37], headScale: [0.47, 0.42, 0.41], eyeY: 1.29, eyeZ: 0.36, eyeSize: 1.1 })
+      this._charArms(g, body, 0x93713a)
+      this._charHorn(g, -0.2, 1.55, 0.02, 0xe9d6a8, 0.75, -0.35)
+      this._charHorn(g, 0.2, 1.55, 0.02, 0xe9d6a8, 0.75, 0.35)
+      this._mascotPart(g, 'cone', body, [-0.29, 1.55, 0.01], [0.15, 0.22, 0.08], [0.1, 0, -0.3])
+      this._mascotPart(g, 'cone', body, [0.29, 1.55, 0.01], [0.15, 0.22, 0.08], [0.1, 0, 0.3])
+      this._charMouth(g, 1.14, 0.4, 0.12, 0x6b4a20)
+      this._mascotPart(g, 'sphere', 0x8c6a34, [0, 1.07, 0.42], [0.05, 0.035, 0.03])
+      this._charTail(g, body, 0.5, -0.38, 0.95)
+      return g
+    }
+
+    if (id === 'capyA' || id === 'capyB') {
+      const body = 0xe9c65a
+      const belly = 0xf6e7b0
+      const orange = 0xf08a2d
+      const shorts = 0xe8752d
+      this._charBody(g, { body, belly, headY: 1.22, bodyY: 0.68, bodyScale: [0.45, 0.48, 0.4], headScale: [0.51, 0.43, 0.43], bellyScale: [0.3, 0.32, 0.08], eyeY: 1.26, eyeZ: 0.37, eyeSize: 1.0, iris: 0x3475b5, eyeX: 0.17 })
+      // 耳朵
+      this._mascotPart(g, 'sphere', body, [-0.4, 1.5, 0.02], [0.1, 0.14, 0.08])
+      this._mascotPart(g, 'sphere', body, [0.4, 1.5, 0.02], [0.1, 0.14, 0.08])
+      // 大橘色口鼻
+      this._mascotPart(g, 'sphere', orange, [0, 1.12, 0.4], [0.27, 0.17, 0.1])
+      this._mascotPart(g, 'sphere', 0x8f4a25, [0, 1.15, 0.48], [0.1, 0.035, 0.025])
+      this._charMouth(g, 1.03, 0.43, 0.12, 0x5c3a1f)
+      // 头顶橘子
+      this._mascotPart(g, 'sphere', orange, [0, 1.67, 0.02], [0.18, 0.15, 0.18])
+      this._mascotPart(g, 'cone', 0x4f8f3c, [0.12, 1.79, 0.02], [0.08, 0.13, 0.03], [0, 0, 0.5])
+      // 橙色短裤
+      this._mascotPart(g, 'box', shorts, [0, 0.55, 0], [0.38, 0.18, 0.34])
+      // 斜挎包
+      const bagColor = id === 'capyA' ? 0x6b4a2d : 0x5f8f42
+      this._mascotLimb(g, 0x6b4a2d, new THREE.Vector3(-0.32, 1.0, 0.06), new THREE.Vector3(0.33, 0.62, 0.14), 0.028)
+      this._mascotPart(g, 'box', bagColor, [0.34, 0.62, 0.2], [0.16, 0.18, 0.1])
+      this._charArms(g, body, 0x8f6a3c)
+      return g
+    }
+
+    if (id === 'bullA' || id === 'bullB') {
+      const body = id === 'bullA' ? 0xe3b54f : 0xe7be72
+      const belly = 0xf2dfac
+      const muzzle = id === 'bullA' ? 0xe9a6a0 : 0xdca58d
+      this._charBody(g, { body, belly, headY: 1.24, bodyY: 0.7, bodyScale: [0.44, 0.49, 0.39], headScale: [0.5, 0.43, 0.43], eyeY: 1.3, eyeZ: 0.37, eyeSize: 0.95, eyeX: 0.18 })
+      // 耳朵 + 牛角
+      this._mascotPart(g, 'sphere', body, [-0.43, 1.46, 0.02], [0.12, 0.09, 0.08])
+      this._mascotPart(g, 'sphere', body, [0.43, 1.46, 0.02], [0.12, 0.09, 0.08])
+      this._mascotPart(g, 'cone', 0x7c4c32, [-0.28, 1.6, 0.02], [0.09, 0.23, 0.09], [0, 0, -0.4])
+      this._mascotPart(g, 'cone', 0x7c4c32, [0.28, 1.6, 0.02], [0.09, 0.23, 0.09], [0, 0, 0.4])
+      this._mascotPart(g, 'sphere', muzzle, [0, 1.1, 0.4], [0.28, 0.17, 0.1])
+      this._mascotPart(g, 'sphere', 0xb76e62, [0, 1.12, 0.48], [0.09, 0.035, 0.025])
+      // 困倦的上眼皮
+      for (const side of [-1, 1]) {
+        this._mascotPart(g, 'sphere', body, [side * 0.18, 1.32, 0.39], [0.12, 0.065, 0.04])
+        this._mascotPart(g, 'box', 0x6b4a20, [side * 0.18, 1.36, 0.41], [0.16, 0.018, 0.018], [0, 0, side * 0.12])
+      }
+      this._charMouth(g, 1.02, 0.43, 0.13, 0x5b3b1e)
+      this._charTail(g, body, 0.5, -0.38, 1.0)
+      this._mascotPart(g, 'sphere', 0x6b4a2d, [0, 0.44, -0.58], [0.09, 0.08, 0.09])
+      return g
+    }
+
+    // rooA / rooB：长耳朵袋鼠
+    const body = id === 'rooA' ? 0xf2c53a : 0xf4d15b
+    const belly = 0xf8edc4
+    const earInner = 0xe8aa80
+    this._charBody(g, { body, belly, headY: 1.23, bodyY: 0.69, bodyScale: [0.42, 0.48, 0.38], headScale: [0.45, 0.4, 0.4], eyeY: 1.28, eyeZ: 0.35, eyeSize: 1.0, eyeX: 0.15 })
+    this._charArms(g, body, 0x9b7135)
+    // 长耳朵
+    for (const side of [-1, 1]) {
+      this._mascotPart(g, 'sphere', body, [side * 0.22, 1.62, 0.0], [0.1, 0.3, 0.08], [0, 0, side * 0.18])
+      this._mascotPart(g, 'sphere', earInner, [side * 0.22, 1.62, 0.06], [0.05, 0.19, 0.03], [0, 0, side * 0.18])
+    }
+    this._mascotPart(g, 'sphere', body, [0, 1.1, 0.37], [0.2, 0.12, 0.16])
+    this._mascotPart(g, 'sphere', 0x6b3b22, [0, 1.12, 0.46], [0.075, 0.055, 0.04])
+    this._charMouth(g, 1.03, 0.44, 0.12, 0x5b3b1e)
+    // 袋鼠大脚 + 尾巴
+    for (const side of [-1, 1]) {
+      this._mascotPart(g, 'sphere', body, [side * 0.25, 0.08, 0.47], [0.17, 0.07, 0.25])
+    }
+    this._mascotPart(g, 'cone', body, [0, 0.48, -0.42], [0.11, 0.5, 0.11], [1.05, 0, 0])
+    return g
   }
 
   /** 简单椅子：坐面在 seatH，靠背朝 -Z，和人物朝向一起转 */
@@ -176,10 +390,10 @@ export class Classmates {
     return m
   }
 
-  _mascotEye(parent, x, y, z, size = 1) {
-    // 眼白 + 绿色虹膜 + 黑瞳 + 高光，做出厚度，避免 2D 贴片感
+  _mascotEye(parent, x, y, z, size = 1, irisColor = 0x4c8a45) {
+    // 眼白 + 虹膜 + 黑瞳 + 高光，做出厚度，避免 2D 贴片感
     this._mascotPart(parent, 'sphere', 0xf8f1d6, [x, y, z], [0.115 * size, 0.125 * size, 0.06 * size])
-    this._mascotPart(parent, 'sphere', 0x4c8a45, [x, y, z + 0.055 * size], [0.082 * size, 0.095 * size, 0.035 * size])
+    this._mascotPart(parent, 'sphere', irisColor, [x, y, z + 0.055 * size], [0.082 * size, 0.095 * size, 0.035 * size])
     this._mascotPart(parent, 'sphere', 0x171a17, [x, y, z + 0.082 * size], [0.045 * size, 0.055 * size, 0.022 * size])
     this._mascotPart(parent, 'sphere', 0xffffff, [x - 0.018 * size, y + 0.03 * size, z + 0.102 * size], 0.016 * size)
   }
@@ -447,6 +661,7 @@ export class Classmates {
       cm.group.position.set(ox + cm.pos[0], oy, oz + cm.pos[2])
       cm.group.visible = true
     }
+    if (room) this._assignRoom(room)
   }
 
   /** 开场后主动预加载 VRM：避免第一次进 01 班才解析 12MB 文件 */
