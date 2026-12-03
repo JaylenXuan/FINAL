@@ -123,12 +123,13 @@ export function buildAvenue(scene, { x, z0, z1, width = 38, heightAt }) {
     }
   }
 
-  // 2026 I ♥ CUHKSZ 标牌
-  const signZ = z0 + 42
-  const sy = h(x, signZ)
-  g.add(box(4.8, 0.5, 1.3, MAT.signBase, x, sy + 0.25, signZ))
+  // 2026 I ♥ CUHKSZ 标牌：放在大道东侧路缘，朝南面对走来的玩家
+  const signX = x + 5.5
+  const signZ = z0 + 30
+  const sy = h(signX, signZ)
+  g.add(box(4.8, 0.5, 1.3, MAT.signBase, signX, sy + 0.25, signZ))
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.2), new THREE.MeshBasicMaterial({ map: signTexture(), transparent: true }))
-  sign.position.set(x, sy + 1.55, signZ + 0.66)
+  sign.position.set(signX, sy + 1.55, signZ + 0.66)
   g.add(sign)
 
   scene.add(g)
