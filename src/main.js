@@ -11,6 +11,10 @@ import { createSky } from './campus/world/sky.js'
 import { pavingTexture } from './campus/world/facade.js'
 import { buildLibraryGate } from './campus/world/library-gate.js'
 import { buildAvenue } from './campus/world/avenue.js'
+import { createWallPlaque } from './campus/world/plaque.js'
+import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js'
+import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
+import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json'
 import { Input } from './campus/player/input.js'
 import { Player } from './campus/player/player.js'
 import { CameraRig } from './campus/player/camera.js'
@@ -32,6 +36,55 @@ async function loadJSON(path) {
   const res = await fetch(path)
   if (!res.ok) throw new Error(`加载失败 ${path}: ${res.status}`)
   return res.json()
+}
+
+// 门牌贴图（走廊 8 间教室门牌仍用它）
+function makeSignTexture(text, sub) {
+  const cv = document.createElement('canvas')
+  cv.width = 512
+  cv.height = 144
+  const ctx = cv.getContext('2d')
+  ctx.fillStyle = '#0e1319'
+  ctx.fillRect(0, 0, cv.width, cv.height)
+  ctx.strokeStyle = 'rgba(255,206,120,.7)'
+  ctx.lineWidth = 6
+  ctx.strokeRect(3, 3, cv.width - 6, cv.height - 6)
+  ctx.fillStyle = '#f4f1ea'
+  ctx.font = '700 58px "Microsoft YaHei", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, cv.width / 2, 58)
+  if (sub) {
+    ctx.font = '400 24px "Helvetica Neue", Arial, sans-serif'
+    ctx.fillStyle = 'rgba(255,206,120,.9)'
+    ctx.fillText(sub, cv.width / 2, 110)
+  }
+  const tex = new THREE.CanvasTexture(cv)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+// 教学楼门头：独立金属字，和照片里的 "Teaching B" 一致
+const SIGN_FONT = new FontLoader().parse(helvetikerBold)
+function metalSign(text, { size = 1.05, depth = 0.16 } = {}) {
+  const geo = new TextGeometry(text, {
+    font: SIGN_FONT,
+    size,
+    depth,
+    curveSegments: 4,
+    bevelEnabled: true,
+    bevelSize: 0.018,
+    bevelThickness: 0.018,
+    bevelSegments: 1
+  })
+  geo.computeBoundingBox()
+  geo.center()
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({ color: 0x46525e, metalness: 0.55, roughness: 0.45 })
+  )
+  mesh.castShadow = true
+  return mesh
 }
 
 async function main() {
@@ -218,6 +271,20 @@ async function main() {
 
   // 百万大道：图书馆—教学楼 C—行政楼之间的整段轴线，草坪与石板路统一
   buildAvenue(scene, { x: -277, z0: -245, z1: -145, width: 38, heightAt })
+
+  // 教学楼 C / D 外墙的木牌（B 的挂在门旁）
+  createWallPlaque(scene, {
+    x: -255.55,
+    y: heightAt(-255.55, -124) + 1.9,
+    z: -124,
+    rotY: -Math.PI / 2
+  })
+  createWallPlaque(scene, {
+    x: -272.1,
+    y: heightAt(-272.1, -124.6) + 1.9,
+    z: -124.6,
+    rotY: -2.34
+  })
 
   // ?shadowMode=a：关掉 OSM 建筑投影，只保留角色/近景动态影（A/B 测试用）
   if (shadowMode === 'a') {
@@ -691,51 +758,27 @@ async function main() {
     doorLeaf.position.set(siteX, siteY + 1.4, zFront + 0.16)
     scene.add(doorLeaf)
 
-    // 门牌
-    const makeSignTexture = (text, sub) => {
-      const cv = document.createElement('canvas')
-      cv.width = 512
-      cv.height = 144
-      const ctx = cv.getContext('2d')
-      ctx.fillStyle = '#0e1319'
-      ctx.fillRect(0, 0, cv.width, cv.height)
-      ctx.strokeStyle = 'rgba(255,206,120,.7)'
-      ctx.lineWidth = 6
-      ctx.strokeRect(3, 3, cv.width - 6, cv.height - 6)
-      ctx.fillStyle = '#f4f1ea'
-      ctx.font = '700 58px "Microsoft YaHei", sans-serif'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(text, cv.width / 2, 58)
-      if (sub) {
-        ctx.font = '400 24px "Helvetica Neue", Arial, sans-serif'
-        ctx.fillStyle = 'rgba(255,206,120,.9)'
-        ctx.fillText(sub, cv.width / 2, 110)
-      }
-      const tex = new THREE.CanvasTexture(cv)
-      tex.colorSpace = THREE.SRGBColorSpace
-      return tex
-    }
-    const bigSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.0, 0.76),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture('教学楼 B', 'TEACHING B · CORRIDOR + 8 CLASSROOMS'), transparent: true })
-    )
-    bigSign.position.set(siteX, siteY + 3.65, zFront + 0.2)
+    // 门头：金属英文 "Teaching B"（独立字，贴合照片）
+    const bigSign = metalSign('Teaching B', { size: 0.78, depth: 0.14 })
+    bigSign.position.set(siteX, siteY + 3.55, zFront + 0.28)
     scene.add(bigSign)
+
+    // 门旁经典木牌
+    createWallPlaque(scene, { x: siteX + 2.95, y: siteY + 1.9, z: zFront + 0.06 })
 
     // 雨棚 + 门前铺装
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.16, 1.8), trim)
-    canopy.position.set(siteX, siteY + 3.35, zFront + 1.0)
+    canopy.position.set(siteX, siteY + 4.25, zFront + 1.0)
     canopy.castShadow = true
     scene.add(canopy)
     // 雨棚前沿压条 + 两根斜撑 + 棚下灯带，近看有结构而不是一块黑板
     const canopyFascia = new THREE.Mesh(new THREE.BoxGeometry(8.35, 0.28, 0.14), stone)
-    canopyFascia.position.set(siteX, siteY + 3.35, zFront + 1.9)
+    canopyFascia.position.set(siteX, siteY + 4.25, zFront + 1.9)
     canopyFascia.castShadow = true
     scene.add(canopyFascia)
     for (const sx of [-1, 1]) {
       const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.05), trim)
-      brace.position.set(siteX + sx * 3.55, siteY + 3.08, zFront + 0.95)
+      brace.position.set(siteX + sx * 3.55, siteY + 3.95, zFront + 0.95)
       brace.rotation.x = -0.42
       brace.castShadow = true
       scene.add(brace)
@@ -743,7 +786,7 @@ async function main() {
         new THREE.BoxGeometry(0.36, 0.035, 0.22),
         new THREE.MeshBasicMaterial({ color: 0xffe6b8 })
       )
-      downlight.position.set(siteX + sx * 2.15, siteY + 3.255, zFront + 0.65)
+      downlight.position.set(siteX + sx * 2.15, siteY + 4.15, zFront + 0.65)
       scene.add(downlight)
     }
     const path = new THREE.Mesh(new THREE.PlaneGeometry(12.0, 7.0), paving)
