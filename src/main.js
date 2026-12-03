@@ -811,30 +811,30 @@ async function main() {
 
     // 西侧新增入口：面向百万大道，门头/木牌挂在西山墙
     const westSign = metalSign('Teaching B', { size: 0.78, depth: 0.14 })
-    westSign.position.set(siteX - 20.15, siteY + 3.55, siteZ)
+    westSign.position.set(-210.2, siteY + 3.55, -168)
     westSign.rotation.y = -Math.PI / 2
     scene.add(westSign)
     // 西侧门洞：玻璃门 + 简单门框
     const westDoor = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.8, 3.6), glass)
-    westDoor.position.set(siteX - 20.08, siteY + 1.4, siteZ)
+    westDoor.position.set(-210.15, siteY + 1.4, -168)
     scene.add(westDoor)
     for (const dz of [-1.9, 1.9]) {
       const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.0, 0.18), trim)
-      jamb.position.set(siteX - 20.05, siteY + 1.5, siteZ + dz)
+      jamb.position.set(-210.12, siteY + 1.5, -168 + dz)
       scene.add(jamb)
     }
     const westLintel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 4.0), trim)
-    westLintel.position.set(siteX - 20.05, siteY + 3.0, siteZ)
+    westLintel.position.set(-210.12, siteY + 3.0, -168)
     scene.add(westLintel)
     createWallPlaque(scene, {
-      x: siteX - 20.1,
+      x: -210.15,
       y: siteY + 1.9,
-      z: siteZ + 2.6,
+      z: -165.4,
       rotY: -Math.PI / 2
     })
     world.interactables.push({
       zone: 'outdoor',
-      pos: new THREE.Vector3(siteX - 22.2, 0, siteZ),
+      pos: new THREE.Vector3(-214, 0, -168),
       radius: 3.0,
       anchorId: 'a_corridor',
       label: '进入教学楼B'
@@ -1171,7 +1171,7 @@ async function main() {
       id: 'a_teach_entrance',
       label: '教学楼B 门口',
       zone: 'outdoor',
-      pos: new THREE.Vector3(-178, 0, -143),
+      pos: new THREE.Vector3(-218, 0, -168),
       // 面向西侧新入口（+X 方向为东），锚点 yaw 用角度
       yaw: 90
     }
