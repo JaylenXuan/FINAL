@@ -58,8 +58,7 @@ data/             campus-osm.json（校园）· world.json（教室）· bits.js
 src/campus/       从校园版合并进来的 world / player / fx（OSM 地形、龙模型、第三人称相机）
 src/world/        builder.js：定制教室几何/碰撞/机位
 src/core/         loop · state（五态）· director（caught / 醒来眨眼 / 地图醒来）
-src/player/       旧切片遗留文件（合并版未使用）
-src/npc/          chaser（校长，10m 前方刷点/12s 超时/防穿墙）· classmates（VRM + 立牌）
+src/npc/          chaser（校长，10m 前方刷点/12s 超时/防穿墙）· classmates（鲸鱼娘 VRM + 奶龙/奶蛙 3D 坐姿低模）
 src/bits/         课堂点名、手机追逐、星、逃跑
 src/ui/           hud（冲刺条/字幕/题卡）· minimap（常驻 SVG 雷达 + 死亡选点）· blackout
 src/audio/        WebAudio 合成音
@@ -71,13 +70,13 @@ docs/             PATCH / FRAMEWORK / REVIEW / DEV-NOTES（内容侧文档）
 
 - 校园数据来自 OpenStreetMap 提取，见 `data/campus-osm.json` 的 `meta`。
 - 鲸鱼娘 VRM：`public/models/characters/deepseek-reset.vrm`，来源 `dsh-plugin-whale-mate@0.6.3`，原作者 B站 **@hihihihi202**；许可为署名、非商用、允许修改，课程项目使用，详见 `CREDITS.md`。
-- 奶龙 / 奶蛙暂用 `public/models/billboards/*.png` 透明立牌兜底；GLB 到位后替换。
+- 奶龙 / 奶蛙现在是 3D 低模坐姿同学；`public/models/billboards/*.png` 保留作备用立牌。
 - `@pixiv/three-vrm@3.5.5`（MIT）用于加载 VRM。
 
 ## 已知限制
 
 - 教学楼B是放在校园 `a_teach` 标志旁的定制一层建筑，不是 OSM B 栋内部的逐层空间；外面只有 1 个主入口，里面是一条长走廊和 8 间主题教室，教室门是 E 交互而非物理穿门。
-- 走廊和教室都用玩家位置的第一人称镜头（眼睛高度），鼠标只转视线，不移动机位；室外第三人称镜头遇到楼体会自动收到墙前，避免穿墙。
-- 鲸鱼娘是静态站姿（长裙不能坐）；奶龙 / 奶蛙为 2D 立牌。
+- 走廊和教室用室内第三人称跟随镜头，鼠标转视线；室外第三人称镜头遇到楼体会收到墙前，避免穿墙。
+- 鲸鱼娘为 VRM 坐姿；奶龙 / 奶蛙为 3D 低模坐姿，不再是纸片立牌。
 - 校园里除教学楼B外的室内仍使用校园版生成大厅；楼体碰撞已按真实多边形 + 人物半径修正，树/小型摆件仍不挡人。
 - 音频全部为 WebAudio 合成音。

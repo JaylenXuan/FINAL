@@ -26,8 +26,8 @@
 | 1:10 | 讲台后的老师点名，三选一 | 按 `3` 答对 | "The teacher behind the podium runs roll call. Only one of these is something Principal Xu actually said." |
 | 1:30 | `Correct. Class dismissed.` | 等字幕走完 | "Correct. Class dismissed." |
 | 1:45 | 三个同学留在教室 | 走近鲸鱼娘按 `E`，聊一句 | "After class, three classmates stay. Each has a line." |
-| 2:05 | 奶龙 | 走近按 `E` | "This one is a 2D billboard for now." |
-| 2:20 | 奶蛙 | 走近按 `E`，然后停 | "Same pipeline; both can be replaced by models later." |
+| 2:05 | 奶龙（3D 坐姿低模） | 走近按 `E` | "This one is a 3D low-poly classmate now." |
+| 2:20 | 奶蛙（3D 坐姿低模） | 走近按 `E`，然后停 | "Same data, three different characters." |
 | 2:35 | 教室内自由视角 | 拖动鼠标环视 | "Indoor camera is fixed; the mouse only looks around." |
 | 3:00 | 回到走廊 | 走到门口按 `E` 出门 | "Doors and anchors connect everything." |
 | 3:15 | 主题教室巡礼 | 进最近的一间（音乐室/考场），停 10 秒 | "The other seven rooms are generated from the same data." |
