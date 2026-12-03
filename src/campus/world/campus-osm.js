@@ -489,7 +489,7 @@ function nearestVertex(poly, x, z) {
 
 /* ---------------- 主入口 ---------------- */
 
-export function buildCampusOSM(data, scene) {
+export function buildCampusOSM(data, scene, options = {}) {
   const root = new THREE.Group()
   root.name = 'campus-osm'
   scene.add(root)
@@ -1141,7 +1141,12 @@ export function buildCampusOSM(data, scene) {
   }
 
   /* ---------- 树 ---------- */
-  const treePts = scatterTrees(view, boxes, LB)
+  const treePts = scatterTrees(view, boxes, LB).filter(([x, z]) => {
+    for (const r of options.excludeTreeRects || []) {
+      if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return false
+    }
+    return true
+  })
   let treeCount = 0
   if (treePts.length) {
     // 树干 + 三根分叉：近处能看出是一棵有结构的树，而不是一根棍子顶个球

@@ -175,7 +175,10 @@ async function main() {
 
   if (useCampusOsm) {
     const tCampus = performance.now()
-    world = buildCampusOSM(campusData, scene)
+    world = buildCampusOSM(campusData, scene, {
+      // 百万大道范围内不再散落 OSM 树，只保留手工点的 6 棵
+      excludeTreeRects: [{ x0: -299, x1: -255, z0: -248, z1: -140 }]
+    })
     bootMark('campus', performance.now() - tCampus)
     campusSource = 'osm'
   } else {
@@ -213,8 +216,8 @@ async function main() {
     max: new THREE.Vector3(-304.9, 12, -175.8)
   })
 
-  // 百万大道中段：图书馆与教学楼 C 之间，草坪 + 横向石板路 + 少量树
-  buildAvenue(scene, { x: -277, z0: -232, z1: -150, width: 38, heightAt })
+  // 百万大道：图书馆—教学楼 C—行政楼之间的整段轴线，草坪与石板路统一
+  buildAvenue(scene, { x: -277, z0: -245, z1: -145, width: 38, heightAt })
 
   // ?shadowMode=a：关掉 OSM 建筑投影，只保留角色/近景动态影（A/B 测试用）
   if (shadowMode === 'a') {
