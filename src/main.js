@@ -9,6 +9,7 @@ import { buildCampus } from './campus/world/campus.js'
 import { buildCampusOSM } from './campus/world/campus-osm.js'
 import { createSky } from './campus/world/sky.js'
 import { pavingTexture } from './campus/world/facade.js'
+import { buildLibraryGate } from './campus/world/library-gate.js'
 import { Input } from './campus/player/input.js'
 import { Player } from './campus/player/player.js'
 import { CameraRig } from './campus/player/camera.js'
@@ -185,6 +186,31 @@ async function main() {
 
   // 7 间主题教室的标志物：数据驱动，位置来自 data/landmarks.json
   const landmarkObjects = landmarkData ? createLandmarks(scene, landmarkData) : []
+
+  // 图书馆东立面近景大门：正对校园中心，与 B 栋斜相对
+  const libGate = buildLibraryGate(scene, {
+    x: -305.5,
+    z: -187,
+    rotationY: Math.PI / 2,
+    heightAt
+  })
+  world.stepPads = world.stepPads || []
+  for (const s of libGate.stepPads) {
+    world.stepPads.push({
+      x: -305.5 + s.localZ,
+      z: -187,
+      hx: s.half,
+      hz: 11.6,
+      cos: 1,
+      sin: 0,
+      top: s.top
+    })
+  }
+  world.zones.outdoor.extraColliders = world.zones.outdoor.extraColliders || []
+  world.zones.outdoor.extraColliders.push({
+    min: new THREE.Vector3(-306.0, 0, -198.2),
+    max: new THREE.Vector3(-304.9, 12, -175.8)
+  })
 
   // ?shadowMode=a：关掉 OSM 建筑投影，只保留角色/近景动态影（A/B 测试用）
   if (shadowMode === 'a') {
