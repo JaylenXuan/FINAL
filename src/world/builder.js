@@ -11,7 +11,8 @@ const M = {
   wall: new THREE.MeshStandardMaterial({ color: 0xe6e0d4, roughness: 0.95 }),
   floor: new THREE.MeshStandardMaterial({ color: 0x8e8577, roughness: 0.9 }),
   ceiling: new THREE.MeshStandardMaterial({ color: 0xf0ece2, roughness: 1 }),
-  glass: new THREE.MeshStandardMaterial({ color: 0x9fc2cf, transparent: true, opacity: 0.35, roughness: 0.15, metalness: 0.1 })
+  glass: new THREE.MeshStandardMaterial({ color: 0x9fc2cf, transparent: true, opacity: 0.35, roughness: 0.15, metalness: 0.1 }),
+  door: new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.75 })
 }
 
 // 墙面 / 地面统一用「底面中心」对齐
@@ -184,6 +185,10 @@ export function buildWorld(data, scene, options = {}) {
       }
       // 门洞上方的过梁
       g.add(slab(DOOR_W, wallH - 2.4, WALL_T, M.wall, 0, 2.4, d / 2))
+      // 门板 + 空气墙：E 交互仍在门外 0.6m 触发，但玩家不能从门洞走出去
+      g.add(slab(DOOR_W - 0.12, 2.3, 0.06, M.door, 0, 0.02, d / 2))
+      g.add(slab(DOOR_W - 0.7, 0.45, 0.02, M.glass, 0, 1.45, d / 2 + 0.04))
+      colliders.push(worldAABB(ox, oy, oz + d / 2, DOOR_W, 2.4, WALL_T))
     }
 
     for (const p of room.props || []) {

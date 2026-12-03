@@ -1033,17 +1033,27 @@ async function main() {
       yaw: 0
     })
 
-    // 整栋楼挡住人；主入口用 E
+    // 翼楼墙体：前墙留 4m 主入口，玩家可以真正走进门框，不再是一整块空气墙
     world.zones.outdoor.extraColliders = world.zones.outdoor.extraColliders || []
-    world.zones.outdoor.extraColliders.push({
-      min: new THREE.Vector3(siteX - BLD_W / 2, 0, zBack),
-      max: new THREE.Vector3(siteX + BLD_W / 2, BLD_FH, zFront)
-    })
-    // 连廊是封闭建筑，不能从楼后穿过去
-    world.zones.outdoor.extraColliders.push({
-      min: new THREE.Vector3(siteX - linkW / 2, 0, linkEnd),
-      max: new THREE.Vector3(siteX + linkW / 2, linkRoofY, zBack)
-    })
+    const pushWall = (cx, cz, w, d, h = BLD_FH) => {
+      world.zones.outdoor.extraColliders.push({
+        min: new THREE.Vector3(cx - w / 2, 0, cz - d / 2),
+        max: new THREE.Vector3(cx + w / 2, h, cz + d / 2)
+      })
+    }
+    const entryGapW = 4.0
+    const frontSideW = (BLD_W - entryGapW) / 2
+    for (const sx of [-1, 1]) {
+      pushWall(siteX + sx * (entryGapW / 2 + frontSideW / 2), zFront, frontSideW, 0.32)
+    }
+    pushWall(siteX, zBack, BLD_W, 0.32)
+    for (const sx of [-1, 1]) {
+      pushWall(siteX + sx * (BLD_W / 2), (zFront + zBack) / 2, 0.32, BLD_D)
+      // 走廊侧墙：防止从走廊穿进翼楼夹层
+      pushWall(siteX + sx * (CORR_W / 2), CORR_Z, 0.32, CORR_D, CORR_H)
+    }
+    // 走廊北墙（8 间教室门所在的墙）
+    pushWall(siteX, CORR_Z - CORR_D / 2, CORR_W, 0.32, CORR_H)
     // 步道上的路灯和长椅是实体，不能直接穿过
     for (const [sx, lz] of [[-1, zFront + 4.8], [1, zFront + 2.8]]) {
       const lx = siteX + sx * 2.65
@@ -1192,7 +1202,10 @@ async function main() {
     world,
     display: anchorDisplay,
     onJump: (anchor) => {
-      if (state.is(S.PLAY)) goTo(anchor.id)
+      if (!state.is(S.PLAY)) return
+      // 点教室锚点先去教学楼门口，不要直接传进教室
+      const toEntrance = anchor.zone === classroomZone || anchor.id.startsWith('a_classroom')
+      goTo(toEntrance && classEntrance ? classEntrance.id : anchor.id)
     }
   })
 
