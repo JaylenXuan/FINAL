@@ -85,7 +85,9 @@ export function buildLibraryGate(scene, { x, z, rotationY = Math.PI / 2, heightA
   for (let i = 0; i < half; i++) {
     const top = rise * (i + 1)
     const zc = 0.4 + landDepth + (half - 1 - i) * depth
-    g.add(box(W + 1.2, top, depth * 1.06, i % 2 ? MAT.stone : MAT.stoneDark, 0, top / 2, zc))
+    const stepMat = i % 2 ? MAT.stone : MAT.stoneDark
+    g.add(box(W + 1.2, 0.12, depth * 1.1, stepMat, 0, top - 0.06, zc))
+    g.add(box(W + 1.2, rise + 0.02, 0.1, stepMat, 0, top - rise / 2, zc + depth * 0.5))
     stepPads.push({ localZ: zc, half: depth * 0.55, top: baseY + top })
   }
   // 中间平台：向外挑出，宽于上下两段
@@ -95,7 +97,9 @@ export function buildLibraryGate(scene, { x, z, rotationY = Math.PI / 2, heightA
   for (let i = 0; i < half; i++) {
     const top = rise * (half + i + 1)
     const zc = 0.4 + (half - 1 - i) * depth
-    g.add(box(W + 1.2, top, depth * 1.06, i % 2 ? MAT.stone : MAT.stoneDark, 0, top / 2, zc))
+    const stepMat = i % 2 ? MAT.stone : MAT.stoneDark
+    g.add(box(W + 1.2, 0.12, depth * 1.1, stepMat, 0, top - 0.06, zc))
+    g.add(box(W + 1.2, rise + 0.02, 0.1, stepMat, 0, top - rise / 2, zc + depth * 0.5))
     stepPads.push({ localZ: zc, half: depth * 0.55, top: baseY + top })
   }
   // 平台
