@@ -1137,8 +1137,8 @@ async function main() {
       label: '教学楼B 门口',
       zone: 'outdoor',
       pos: new THREE.Vector3(siteX, 0, zFront + 6.5),
-      // 面向百万大道（西侧），不再背对出口
-      yaw: -Math.PI / 2
+      // 面向百万大道（西侧）。锚点 yaw 用角度，-90 = 朝西
+      yaw: -90
     }
     world.anchors.set(classEntrance.id, classEntrance)
     world.anchors.set('a_out_corridor', {
