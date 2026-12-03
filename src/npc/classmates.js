@@ -160,8 +160,8 @@ export class Classmates {
 
   _characterName(id) {
     const names = {
-      grubB: '奶龙', dino: '小角龙', capyA: '卡皮巴拉',
-      bullA: '牛牛', rooA: '袋鼠', whale: '大肥鱼'
+      grubB: '奶蛙', dino: '奶龙', capyA: '水豚噜噜',
+      bullA: '牛来', rooA: '美团袋鼠团团', whale: '大肥鱼'
     }
     return names[id] || id
   }
@@ -233,8 +233,10 @@ export class Classmates {
         this._mascotPart(g, 'sphere', green, [-0.22, 1.84, 0.02], [0.07, 0.07, 0.07])
         this._mascotPart(g, 'sphere', green, [0.22, 1.84, 0.02], [0.07, 0.07, 0.07])
       } else {
-        this._mascotPart(g, 'cone', green, [0, 1.63, 0.02], [0.13, 0.2, 0.04], [0, 0, -0.2])
-        this._mascotPart(g, 'sphere', green, [-0.04, 1.8, 0.02], [0.08, 0.11, 0.035])
+        // 奶蛙：梨形黄身体、绿眼睛、手贴嘴边，没有叶子/犄角。
+        this._mascotPart(g, 'sphere', 0xf7e9b0, [0, 1.27, 0.4], [0.23, 0.13, 0.08])
+        this._mascotPart(g, 'sphere', 0x4f8a43, [0, 1.34, 0.44], [0.035, 0.05, 0.025])
+        this._mascotPart(g, 'sphere', 0xf2b6a3, [0, 1.21, 0.45], [0.055, 0.025, 0.025])
       }
       for (const side of [-1, 1]) {
         this._mascotPart(g, 'sphere', body, [side * 0.23, 0.1, 0.25], [0.11, 0.075, 0.16])
