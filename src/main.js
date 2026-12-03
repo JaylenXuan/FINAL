@@ -12,7 +12,7 @@ import { pavingTexture } from './campus/world/facade.js'
 import { buildLibraryGate } from './campus/world/library-gate.js'
 import { buildAvenue } from './campus/world/avenue.js'
 import { createWallPlaque } from './campus/world/plaque.js'
-import { buildColonnade } from './campus/world/colonnade.js'
+import { buildFlagCorridor } from './campus/world/flag-corridor.js'
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js'
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json'
@@ -298,17 +298,17 @@ async function main() {
 
   // 水池用 OSM 自带的真实水面，不再叠自定义深色水池
 
-  // 水池东侧的柱廊：图书馆与教学楼之间的有顶连廊
-  const colonnade = buildColonnade(scene, { x: -282, z0: -235, z1: -160, width: 5.6, height: 4.3, heightAt })
+  // 国旗走廊：水池南侧、学生中心与教学楼之间，东西向
+  const corridor = buildFlagCorridor(scene, { x0: -340, x1: -250, z: -115, width: 5.6, height: 4.3, heightAt })
   world.stepPads = world.stepPads || []
   world.stepPads.push({
-    x: -282,
-    z: -197.5,
-    hx: 3.4,
-    hz: 37.5,
+    x: -295,
+    z: -115,
+    hx: 45,
+    hz: 3.4,
     cos: 1,
     sin: 0,
-    top: colonnade.baseY + 0.12
+    top: corridor.baseY + 0.12
   })
 
   // 教学楼 C / D 外墙的木牌（B 的挂在门旁）
@@ -1137,7 +1137,8 @@ async function main() {
       label: '教学楼B 门口',
       zone: 'outdoor',
       pos: new THREE.Vector3(siteX, 0, zFront + 6.5),
-      yaw: 0
+      // 面向百万大道（西侧），不再背对出口
+      yaw: -Math.PI / 2
     }
     world.anchors.set(classEntrance.id, classEntrance)
     world.anchors.set('a_out_corridor', {
