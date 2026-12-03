@@ -760,7 +760,7 @@ async function main() {
 
     // 门头：金属英文 "Teaching B"（独立字，贴合照片）
     const bigSign = metalSign('Teaching B', { size: 0.78, depth: 0.14 })
-    bigSign.position.set(siteX, siteY + 3.55, zFront + 0.28)
+    bigSign.position.set(siteX, siteY + 4.02, zFront + 0.28)
     scene.add(bigSign)
 
     // 门旁经典木牌
@@ -768,17 +768,17 @@ async function main() {
 
     // 雨棚 + 门前铺装
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.16, 1.8), trim)
-    canopy.position.set(siteX, siteY + 4.25, zFront + 1.0)
+    canopy.position.set(siteX, siteY + 4.55, zFront + 1.0)
     canopy.castShadow = true
     scene.add(canopy)
     // 雨棚前沿压条 + 两根斜撑 + 棚下灯带，近看有结构而不是一块黑板
     const canopyFascia = new THREE.Mesh(new THREE.BoxGeometry(8.35, 0.28, 0.14), stone)
-    canopyFascia.position.set(siteX, siteY + 4.25, zFront + 1.9)
+    canopyFascia.position.set(siteX, siteY + 4.55, zFront + 1.9)
     canopyFascia.castShadow = true
     scene.add(canopyFascia)
     for (const sx of [-1, 1]) {
       const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.05), trim)
-      brace.position.set(siteX + sx * 3.55, siteY + 3.95, zFront + 0.95)
+      brace.position.set(siteX + sx * 3.55, siteY + 4.25, zFront + 0.95)
       brace.rotation.x = -0.42
       brace.castShadow = true
       scene.add(brace)
@@ -786,7 +786,7 @@ async function main() {
         new THREE.BoxGeometry(0.36, 0.035, 0.22),
         new THREE.MeshBasicMaterial({ color: 0xffe6b8 })
       )
-      downlight.position.set(siteX + sx * 2.15, siteY + 4.15, zFront + 0.65)
+      downlight.position.set(siteX + sx * 2.15, siteY + 4.45, zFront + 0.65)
       scene.add(downlight)
     }
     const path = new THREE.Mesh(new THREE.PlaneGeometry(12.0, 7.0), paving)

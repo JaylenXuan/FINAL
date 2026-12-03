@@ -47,6 +47,25 @@ function plaqueTexture(text) {
   return t
 }
 
+function libraryNameTexture() {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 256
+  const x = c.getContext('2d')
+  x.clearRect(0, 0, c.width, c.height)
+  x.textAlign = 'center'
+  x.textBaseline = 'middle'
+  x.font = '700 150px "STKaiti", "KaiTi", "Microsoft YaHei", serif'
+  x.fillStyle = 'rgba(10,20,26,.35)'
+  x.fillText('大学图书馆', 512 + 5, 128 + 5)
+  x.fillStyle = '#3c4a55'
+  x.fillText('大学图书馆', 512, 128)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+
 export function buildLibraryGate(scene, { x, z, rotationY = Math.PI / 2, heightAt }) {
   const g = new THREE.Group()
   const baseY = heightAt ? heightAt(x, z) : 0
@@ -55,9 +74,9 @@ export function buildLibraryGate(scene, { x, z, rotationY = Math.PI / 2, heightA
   g.name = 'library_gate'
 
   const W = 22
-  const rise = 0.14
-  const steps = 7
-  const depth = 0.55
+  const rise = 0.16
+  const steps = 11
+  const depth = 0.45
   const stepPads = []
 
   // 石阶：从外(低)到门口(高)
@@ -107,6 +126,14 @@ export function buildLibraryGate(scene, { x, z, rotationY = Math.PI / 2, heightA
       g.add(box(0.95, 0.95, 0.12, MAT.orange, i * 2.1, plinthY + 7.6 + row * 1.35, -0.75))
     }
   }
+  // 门头大字：大学图书馆
+  const nameSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(7, 1.75),
+    new THREE.MeshBasicMaterial({ map: libraryNameTexture(), transparent: true })
+  )
+  nameSign.position.set(0, plinthY + 7.7, -0.55)
+  g.add(nameSign)
+
   // 两侧砖墙
   for (const sx of [-1, 1]) {
     g.add(box(1.8, 11.5, 2.6, MAT.brick, sx * 11.8, 5.75, -1.0))
