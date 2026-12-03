@@ -408,9 +408,16 @@ export class Player {
       const hB = this.groundHeightAt(this.pos.x - fx * d, this.pos.z - fz * d, zone)
       const hR = this.groundHeightAt(this.pos.x + rx * d, this.pos.z + rz * d, zone)
       const hL = this.groundHeightAt(this.pos.x - rx * d, this.pos.z - rz * d, zone)
-      const maxSlope = 0.42 // 陡坡上限，避免极端地形让人物横过来
-      targetPitch = Math.max(-maxSlope, Math.min(maxSlope, Math.atan2(hF - hB, 2 * d)))
-      targetRoll = Math.max(-maxSlope, Math.min(maxSlope, Math.atan2(hR - hL, 2 * d)))
+      const dF = hF - hB
+      const dR = hR - hL
+      // 台阶 / 路缘是高度突变，不是连续斜坡：这里保持身体竖直，
+      // 只让 updateFootLift 抬高一侧的脚，避免在台阶边缘整个人斜着站。
+      const curbJump = 0.06
+      if (Math.abs(dF) <= curbJump && Math.abs(dR) <= curbJump) {
+        const maxSlope = 0.18 // 自然坡面最大倾斜约 10°，台阶交给脚部修正
+        targetPitch = Math.max(-maxSlope, Math.min(maxSlope, Math.atan2(dF, 2 * d)))
+        targetRoll = Math.max(-maxSlope, Math.min(maxSlope, Math.atan2(dR, 2 * d)))
+      }
     }
     const k = 1 - Math.exp(-10 * dt)
     this.groundPitch += (targetPitch - this.groundPitch) * k
