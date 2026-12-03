@@ -302,18 +302,20 @@ async function main() {
 
   // 水池用 OSM 自带的真实水面，不再叠自定义深色水池
 
-  // 国旗走廊：水池南侧、学生中心与教学楼之间，东西向
-  const corridor = buildFlagCorridor(scene, { x0: -340, x1: -250, z: -115, width: 5.6, height: 4.3, heightAt })
-  world.stepPads = world.stepPads || []
-  world.stepPads.push({
-    x: -295,
-    z: -115,
-    hx: 45,
-    hz: 3.4,
-    cos: 1,
-    sin: 0,
-    top: corridor.baseY + 0.12
-  })
+  // 国旗走廊：水池南侧、学生中心与教学楼之间，东西向（?noCorridor=1 可隐藏排查）
+  if (params.get('noCorridor') !== '1') {
+    const corridor = buildFlagCorridor(scene, { x0: -340, x1: -250, z: -115, width: 5.6, height: 4.3, heightAt })
+    world.stepPads = world.stepPads || []
+    world.stepPads.push({
+      x: -295,
+      z: -115,
+      hx: 45,
+      hz: 3.4,
+      cos: 1,
+      sin: 0,
+      top: corridor.baseY + 0.12
+    })
+  }
 
   // 教学楼 C / D 外墙的木牌（B 的挂在门旁）
   createWallPlaque(scene, {
