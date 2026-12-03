@@ -1872,6 +1872,7 @@ export function buildCampusOSM(data, scene, options = {}) {
   // 标牌只给锚点楼，不然整片校园都是牌子
   for (const a of anchorList) {
     if (!a.building) continue
+    if ((options.hideAnchorSigns || []).includes(a.id)) continue
     const poly = a.building.polygon
     const [vx, vz] = nearestVertex(poly, a.pos.x, a.pos.z)
     let dx = a.pos.x - vx
