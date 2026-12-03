@@ -66,7 +66,8 @@ export class Classmates {
   }
 
   _buildRoster() {
-    this.rosterIds = ['grubA', 'grubB', 'dino', 'cat', 'capyA', 'capyB', 'bullA', 'bullB', 'rooA', 'rooB']
+    // 每两张参考图是同一个角色的不同视角，这里各取一个代表 + 大肥鱼。
+    this.rosterIds = ['grubB', 'dino', 'capyA', 'bullA', 'rooA']
     this.roster = new Map()
     for (const id of this.rosterIds) {
       const g = this._buildCharacter(id)
@@ -78,13 +79,9 @@ export class Classmates {
 
   _assignRoom(room) {
     if (!room) return
-    // 01 班是剧情固定班：鲸鱼娘 / 奶龙 / 奶蛙不能被随机角色顶掉。
-    // 其余主题教室每间随机 3 个参考图角色。
-    if (room.id === 'classroom') {
-      this._assignOriginals()
-      return
-    }
-    const ids = [...this.rosterIds]
+    // 5 组参考图（每组 2 张是同一个角色的 360° 视角）+ 大肥鱼，共 6 个角色。
+    // 每间教室从这 6 个里随机抽 3 个。
+    const ids = [...this.rosterIds, 'whale']
     for (let i = ids.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[ids[i], ids[j]] = [ids[j], ids[i]]
@@ -92,14 +89,28 @@ export class Classmates {
     const picks = ids.slice(0, 3)
     this.list.forEach((cm, i) => {
       const id = picks[i]
-      const proto = this.roster.get(id)
-      if (!proto) return
+      if (!id) return
       if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
-      cm.object = proto
       cm.character = id
       cm.name = this._characterName(id)
-      cm.kind = 'roster'
+      cm.kind = id === 'whale' ? 'vrm' : 'roster'
       cm.vrm = null
+      if (id === 'whale') {
+        // 大肥鱼/鲸鱼娘沿用原来的 VRM，只加载一次，切教室时缓存复用。
+        if (this.whaleScene) {
+          cm.object = this.whaleScene
+          cm.group.add(this.whaleScene)
+          cm.vrm = this.whaleVrm
+        } else {
+          cm.object = this._placeholder()
+          cm.group.add(cm.object)
+          this._loadWhale(cm)
+        }
+        return
+      }
+      const proto = this.roster.get(id)
+      if (!proto) return
+      cm.object = proto
       proto.position.set(0, 0, 0)
       proto.rotation.set(0, 0, 0)
       proto.visible = true
@@ -149,9 +160,8 @@ export class Classmates {
 
   _characterName(id) {
     const names = {
-      grubA: '豆豆', grubB: '芽芽', dino: '小角龙', cat: '小咪',
-      capyA: '橘子', capyB: '小橘', bullA: '牛牛', bullB: '哞哞',
-      rooA: '跳跳', rooB: '袋袋'
+      grubB: '奶龙', dino: '小角龙', capyA: '卡皮巴拉',
+      bullA: '牛牛', rooA: '袋鼠', whale: '大肥鱼'
     }
     return names[id] || id
   }
