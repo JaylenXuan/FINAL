@@ -809,6 +809,37 @@ async function main() {
     // 门旁经典木牌
     createWallPlaque(scene, { x: siteX + 2.95, y: siteY + 1.9, z: zFront + 0.06 })
 
+    // 西侧新增入口：面向百万大道，门头/木牌挂在西山墙
+    const westSign = metalSign('Teaching B', { size: 0.78, depth: 0.14 })
+    westSign.position.set(siteX - 20.15, siteY + 3.55, siteZ)
+    westSign.rotation.y = -Math.PI / 2
+    scene.add(westSign)
+    // 西侧门洞：玻璃门 + 简单门框
+    const westDoor = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.8, 3.6), glass)
+    westDoor.position.set(siteX - 20.08, siteY + 1.4, siteZ)
+    scene.add(westDoor)
+    for (const dz of [-1.9, 1.9]) {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.0, 0.18), trim)
+      jamb.position.set(siteX - 20.05, siteY + 1.5, siteZ + dz)
+      scene.add(jamb)
+    }
+    const westLintel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 4.0), trim)
+    westLintel.position.set(siteX - 20.05, siteY + 3.0, siteZ)
+    scene.add(westLintel)
+    createWallPlaque(scene, {
+      x: siteX - 20.1,
+      y: siteY + 1.9,
+      z: siteZ + 2.6,
+      rotY: -Math.PI / 2
+    })
+    world.interactables.push({
+      zone: 'outdoor',
+      pos: new THREE.Vector3(siteX - 22.2, 0, siteZ),
+      radius: 3.0,
+      anchorId: 'a_corridor',
+      label: '进入教学楼B'
+    })
+
     // 雨棚 + 门前铺装
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.16, 1.8), trim)
     canopy.position.set(siteX, siteY + 4.55, zFront + 1.0)
@@ -1140,9 +1171,9 @@ async function main() {
       id: 'a_teach_entrance',
       label: '教学楼B 门口',
       zone: 'outdoor',
-      pos: new THREE.Vector3(-130, 0, -155),
-      // 面向百万大道（西侧）。锚点 yaw 用角度，-90 = 朝西
-      yaw: -90
+      pos: new THREE.Vector3(-178, 0, -143),
+      // 面向西侧新入口（+X 方向为东），锚点 yaw 用角度
+      yaw: 90
     }
     world.anchors.set(classEntrance.id, classEntrance)
     world.anchors.set('a_out_corridor', {
