@@ -800,7 +800,7 @@ async function main() {
 
     // 门头：金属英文 "Teaching B"（独立字，贴合照片）
     const bigSign = metalSign('Teaching B', { size: 0.78, depth: 0.14 })
-    bigSign.position.set(siteX, siteY + 4.02, zFront + 0.28)
+    bigSign.position.set(siteX, siteY + 3.55, zFront + 0.28)
     scene.add(bigSign)
 
     // 门旁经典木牌
