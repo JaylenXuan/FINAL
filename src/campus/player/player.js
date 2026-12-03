@@ -516,6 +516,26 @@ export class Player {
     this.sync(1)
   }
 
+  /** 当前点是否真的能站人（传送/复活后用来防止落进墙缝） */
+  isFreeHere() {
+    return !!this.activeZone && zoneFree(this.activeZone, this.pos)
+  }
+
+  /** 落点被墙/树占住时，在附近找一个最近的可站立点；找不到返回 false */
+  nudgeToFree() {
+    if (!this.activeZone || zoneFree(this.activeZone, this.pos)) return true
+    const p = findEscape(this.activeZone, this.pos, null)
+    if (!p) return false
+    this.pos.x = p.x
+    this.pos.z = p.z
+    this.pos.y = this.groundHeight(this.activeZone)
+    this.prev.copy(this.pos)
+    this.safe.copy(this.pos)
+    this.vel.set(0, 0, 0)
+    this.sync(1)
+    return true
+  }
+
   update(dt, input, camYaw) {
     const zone = this.activeZone
     this.stunT = Math.max(0, this.stunT - dt)

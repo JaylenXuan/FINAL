@@ -1188,14 +1188,19 @@ async function main() {
 
   // 死亡选点/调试传送的四个锚点；教室用定制教室，其余用校园里最好找的点
   const pick = (id) => world.anchors.get(id)
-  const deathAnchors = ['a_teach', 'a_campus', 'a_library', 'a_classroom']
+  // 1 号键对应的是“教学楼B门口”，不是旧 OSM 的 a_teach。
+  // 翼楼贴到 B 栋之后 a_teach 已经在墙体/接缝里面，传送过去会卡进墙缝。
+  const deathAnchors = [classEntrance?.id || 'a_teach', 'a_campus', 'a_library', 'a_classroom']
     .map((id) => pick(id))
     .filter(Boolean)
   if (deathAnchors.length) world.anchorList = deathAnchors
   // 地图显示坐标：教室在 x=5000，死亡地图上要落到教学楼B门口
   const anchorDisplay = new Map()
   const entrancePoint = classEntrance?.pos || teachPlaza?.pos
-  if (entrancePoint) anchorDisplay.set('a_classroom', { x: entrancePoint.x, z: entrancePoint.z })
+  if (entrancePoint) {
+    anchorDisplay.set('a_classroom', { x: entrancePoint.x, z: entrancePoint.z })
+    if (classEntrance?.id) anchorDisplay.set(classEntrance.id, { x: entrancePoint.x, z: entrancePoint.z })
+  }
 
   if (params.get('probe') === '1') {
     document.title = world.anchorList
@@ -1370,9 +1375,20 @@ async function main() {
   }
 
   function goTo(anchorId, withFade = true) {
-    const a = world.anchors.get(anchorId)
+    let a = world.anchors.get(anchorId)
     if (!a) return
     player.teleport(anchorId)
+    // 传送点如果正好落在墙里/树里，先在附近找最近的可站点；
+    // 还找不到就回退到出生门口，绝不把玩家塞进墙缝。
+    if (!player.nudgeToFree()) {
+      const fallbackId = classEntrance?.id || (useCampus ? 'a_campus' : 'a_plaza')
+      const fallback = world.anchors.get(fallbackId)
+      if (fallback) {
+        a = fallback
+        player.teleport(fallbackId)
+        player.nudgeToFree()
+      }
+    }
     rig.setZone(player.zone)
     rig.snapTo(player.pos, player.yaw)
     applyZoneFx(player.zone)
