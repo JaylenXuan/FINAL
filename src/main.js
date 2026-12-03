@@ -253,7 +253,7 @@ async function main() {
     const tCampus = performance.now()
     world = buildCampusOSM(campusData, scene, {
       // 百万大道范围内不再散落 OSM 树，只保留手工点的 6 棵
-      excludeTreeRects: [{ x0: -299, x1: -255, z0: -248, z1: -140 }],
+      excludeTreeRects: [{ x0: -345, x1: -220, z0: -245, z1: -100 }],
       hideAnchorSigns: ['a_library']
     })
     bootMark('campus', performance.now() - tCampus)

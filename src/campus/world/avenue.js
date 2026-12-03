@@ -94,8 +94,8 @@ export function buildAvenue(scene, { x, z0, z1, width = 38, heightAt }) {
     }
   }
 
-  // 树只沿两侧点 6 棵，冠幅压小
-  for (let i = 0; i < 3; i++) {
+  // 树只沿两侧点 4 棵，冠幅压小
+  for (let i = 0; i < 2; i++) {
     for (const sx of [-1, 1]) {
       const tx = x + sx * (width / 2 - 3.2)
       const tz = z0 + 16 + i * 24
@@ -123,9 +123,9 @@ export function buildAvenue(scene, { x, z0, z1, width = 38, heightAt }) {
     }
   }
 
-  // 2026 I ♥ CUHKSZ 标牌：放在大道东侧路缘，朝南面对走来的玩家
-  const signX = x + 5.5
-  const signZ = z0 + 30
+  // 2026 标牌：贴在图书馆东南角草坡上，离图书馆更近
+  const signX = x - 32
+  const signZ = z0 + 78
   const sy = h(signX, signZ)
   g.add(box(4.8, 0.5, 1.3, MAT.signBase, signX, sy + 0.25, signZ))
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.2), new THREE.MeshBasicMaterial({ map: signTexture(), transparent: true }))
