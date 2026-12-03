@@ -2137,6 +2137,23 @@ export function buildCampusOSM(data, scene) {
     ...interiorZones
   }
 
+  // 树干实体碰撞：树只是 InstancedMesh 装饰，之前玩家会直接穿过。
+  // 每个树干给一个很窄的 AABB，只挡人，不挡相机；树冠不参与碰撞。
+  const treeColliders = []
+  const addTreeCollider = (x, z, half, kind) => {
+    const b = new THREE.Box3(
+      new THREE.Vector3(x - half, 0, z - half),
+      new THREE.Vector3(x + half, 4.2, z + half)
+    )
+    b.tree = true
+    b.treeKind = kind
+    treeColliders.push(b)
+  }
+  for (const [x, z] of treePts) addTreeCollider(x, z, 0.36, 'broadleaf')
+  for (const [x, z] of palmPts) addTreeCollider(x, z, 0.3, 'palm')
+  zones.outdoor.extraColliders = treeColliders
+  zones.outdoor.treeColliders = treeColliders
+
   const stats = {
     buildings: buildings.length - skipped,
     skipped,

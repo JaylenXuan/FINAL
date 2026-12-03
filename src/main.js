@@ -1344,6 +1344,12 @@ async function main() {
         audio.land(ev.impact)
         dust.burst(player.pos, { count: 9 + Math.round(ev.impact * 10), strength: ev.impact })
         if (ev.impact > 0.35) rig.shake(0.05 + ev.impact * 0.16, 0.16)
+      } else if (ev.type === 'tree_hit') {
+        // 撞树：短促撞击声 + 镜头晃一下 + 约 1 秒不能移动
+        audio.land(0.62)
+        rig.shake(0.16, 0.75)
+        dust.burst(player.pos, { count: 7, strength: 0.45 })
+        ui.subtitle({ en: 'Bonk! You hit a tree — dizzy...', zh: '咚！撞到树了，晕一下…' }, 1.2)
       } else if (ev.type === 'unstuck') {
         // 两栋楼夹角里被夹住时的自动脱困提示；local 是挪到旁边，teleport 是退回安全点
         ui.subtitle({ en: 'Unstuck — moved you out of the wall gap.', zh: '卡在墙缝里，已自动脱困。' }, 1.6)

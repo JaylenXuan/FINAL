@@ -10,6 +10,8 @@ const RADIUS = 0.36
 const COYOTE = 0.12 // 跑出平台后还允许起跳的宽限
 const JUMP_BUFFER = 0.16 // 落地前提前按空格，落地瞬间自动起跳
 const TURN_SPEED = 2.7 // 角色朝移动方向转身的速度（rad/s），A/D 不再原地转圈
+const TREE_STUN_TIME = 1.0 // 撞树后失去控制约 1 秒
+const TREE_HIT_COOLDOWN = 1.3 // 贴着树连续走时，不要每帧重复触发眩晕
 
 /**
  * 冲刺不是无限跑：能量条 0~1，按住 Shift 约 2.4 秒耗尽，
@@ -79,6 +81,17 @@ function boxOverlaps(p, b) {
   const dx = p.x - cx
   const dz = p.z - cz
   return dx * dx + dz * dz < (RADIUS - 0.004) * (RADIUS - 0.004)
+}
+
+/** 下一帧是否要撞进树干：树干只做很窄的 AABB，树冠不挡人 */
+function treeHitAt(zone, x, z) {
+  if (!zone || !zone.treeColliders) return null
+  for (const b of zone.treeColliders) {
+    if (x > b.min.x - RADIUS && x < b.max.x + RADIUS && z > b.min.z - RADIUS && z < b.max.z + RADIUS) {
+      return b
+    }
+  }
+  return null
 }
 
 function zoneFree(zone, p) {
@@ -269,6 +282,9 @@ export class Player {
     this.airHeight = 0
     this.landT = 0
     this.jumpCount = 0
+    // 撞树眩晕：stunT > 0 时锁移动/跳跃，treeCooldown 防止贴着树干连续触发
+    this.stunT = 0
+    this.treeCooldown = 0
 
     /* ---------- 冲刺能量 / 冷却 ---------- */
     this.stamina = 1
@@ -493,6 +509,8 @@ export class Player {
     this.groundPitch = 0
     this.groundRoll = 0
     this.footLift = [0, 0]
+    this.stunT = 0
+    this.treeCooldown = 0
     this.yaw = THREE.MathUtils.degToRad(a.yaw)
     this.events = []
     this.sync(1)
@@ -500,7 +518,15 @@ export class Player {
 
   update(dt, input, camYaw) {
     const zone = this.activeZone
-    const axis = input.axis()
+    this.stunT = Math.max(0, this.stunT - dt)
+    this.treeCooldown = Math.max(0, this.treeCooldown - dt)
+    const stunned = this.stunT > 0
+    const axis = stunned ? { x: 0, z: 0, moving: false, running: false } : input.axis()
+    if (stunned) {
+      this.vel.x = 0
+      this.vel.z = 0
+      this.speed = 0
+    }
     // 相机相对移动：W/S 前后、A/D 左右平移，不再用 A/D 原地转身。
     // 移动方向以镜头朝向为基准；角色只朝「实际移动方向」平滑转身，不会绕圈。
     const drive = -axis.z
@@ -559,15 +585,31 @@ export class Player {
     this.speed = Math.hypot(this.vel.x, this.vel.z)
 
     /* ---------- 起跳输入（带土狼时间 + 预输入缓冲） ---------- */
-    if (input.once('Space')) this.jumpBuffer = JUMP_BUFFER
+    if (!stunned && input.once('Space')) this.jumpBuffer = JUMP_BUFFER
     else this.jumpBuffer = Math.max(0, this.jumpBuffer - dt)
     this.coyote = this.grounded ? COYOTE : Math.max(0, this.coyote - dt)
 
     this.prev.copy(this.pos)
     const px0 = this.pos.x
     const pz0 = this.pos.z
-    this.pos.x += this.vel.x * dt
-    this.pos.z += this.vel.z * dt
+    if (!stunned && this.moving) {
+      const nx = this.pos.x + this.vel.x * dt
+      const nz = this.pos.z + this.vel.z * dt
+      const tree = this.treeCooldown > 0 ? null : treeHitAt(zone, nx, nz)
+      if (tree) {
+        // 撞树：不穿过去，退回撞前位置，锁输入约 1 秒
+        this.stunT = TREE_STUN_TIME
+        this.treeCooldown = TREE_HIT_COOLDOWN
+        this.vel.set(0, 0, 0)
+        this.speed = 0
+        this.moving = false
+        this.pos.copy(this.prev)
+        this.emit('tree_hit', { x: this.pos.x, z: this.pos.z, kind: tree.treeKind || 'tree' })
+      } else {
+        this.pos.x = nx
+        this.pos.z = nz
+      }
+    }
 
     // 碰撞求解：函数内部已经多轮推出；这里再叠一轮边界钳制，防止被推进围栏外
     if (zone.containPoly) containPoly(this.pos, zone.containPoly)
@@ -584,7 +626,7 @@ export class Player {
     // 表面上看 moved 不为 0，其实人一直在原地抖。所以用「实际位移 vs 本来想走多远」判断。
     const moved = Math.hypot(this.pos.x - px0, this.pos.z - pz0)
     const wantDist = this.speed * dt
-    if (axis.moving && wantDist > 0.002 && moved < Math.max(0.004, wantDist * 0.22)) {
+    if (!this.stunT && axis.moving && wantDist > 0.002 && moved < Math.max(0.004, wantDist * 0.22)) {
       this.stuckT += dt
     } else {
       this.stuckT = Math.max(0, this.stuckT - dt * 1.5)
