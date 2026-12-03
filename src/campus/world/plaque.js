@@ -56,19 +56,23 @@ function textTexture(text) {
   x.clearRect(0, 0, c.width, c.height)
   x.textAlign = 'center'
   x.textBaseline = 'middle'
-  x.font = '700 118px "STKaiti", "KaiTi", "Kaiti SC", "Microsoft YaHei", serif'
+  x.font = '700 128px "STXingkai", "STHupo", "LiSu", "STKaiti", "KaiTi", "Microsoft YaHei", serif'
   const chars = [...text]
-  const top = 95
+  const top = 100
   const step = (c.height - top * 2) / Math.max(1, chars.length - 1)
   chars.forEach((ch, i) => {
     const py = top + step * i
+    x.save()
+    x.translate(128, py)
+    x.rotate((i % 2 === 0 ? -1 : 1) * 0.045)
     // 先画深色偏移，做出刻痕
     x.fillStyle = 'rgba(12,54,46,.9)'
-    x.fillText(ch, 128 + 4, py + 4)
+    x.fillText(ch, 5, 5)
     x.fillStyle = '#2f9a86'
-    x.fillText(ch, 128, py)
+    x.fillText(ch, 0, 0)
     x.fillStyle = 'rgba(160,230,210,.28)'
-    x.fillText(ch, 128 - 2, py - 2)
+    x.fillText(ch, -2, -2)
+    x.restore()
   })
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace

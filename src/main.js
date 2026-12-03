@@ -68,25 +68,47 @@ function makeSignTexture(text, sub) {
 
 // 教学楼门头：独立金属字，和照片里的 "Teaching B" 一致
 const SIGN_FONT = new FontLoader().parse(helvetikerBold)
-function metalSign(text, { size = 1.05, depth = 0.16 } = {}) {
-  const geo = new TextGeometry(text, {
-    font: SIGN_FONT,
-    size,
-    depth,
-    curveSegments: 4,
-    bevelEnabled: true,
-    bevelSize: 0.018,
-    bevelThickness: 0.018,
-    bevelSegments: 1
-  })
-  geo.computeBoundingBox()
-  geo.center()
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({ color: 0x46525e, metalness: 0.55, roughness: 0.45 })
-  )
-  mesh.castShadow = true
-  return mesh
+function metalSign(text, { size = 1.05, depth = 0.16, tracking = 0.14 } = {}) {
+  const group = new THREE.Group()
+  const mat = new THREE.MeshStandardMaterial({ color: 0x46525e, metalness: 0.55, roughness: 0.45 })
+  const chars = [...text]
+  const geos = []
+  let total = 0
+  for (const ch of chars) {
+    if (ch === ' ') {
+      geos.push(null)
+      total += size * 0.35
+      continue
+    }
+    const geo = new TextGeometry(ch, {
+      font: SIGN_FONT,
+      size,
+      depth,
+      curveSegments: 4,
+      bevelEnabled: true,
+      bevelSize: 0.018,
+      bevelThickness: 0.018,
+      bevelSegments: 1
+    })
+    geo.computeBoundingBox()
+    const w = geo.boundingBox.max.x - geo.boundingBox.min.x
+    geos.push({ geo, w })
+    total += w + tracking
+  }
+  total -= tracking
+  let cursor = -total / 2
+  for (const item of geos) {
+    if (!item) {
+      cursor += size * 0.35
+      continue
+    }
+    const mesh = new THREE.Mesh(item.geo, mat)
+    mesh.position.x = cursor + item.w / 2
+    mesh.castShadow = true
+    group.add(mesh)
+    cursor += item.w + tracking
+  }
+  return group
 }
 
 async function main() {

@@ -74,9 +74,9 @@ export function buildLibraryGate(scene, { x, z, rotationY = Math.PI / 2, heightA
   g.name = 'library_gate'
 
   const W = 22
-  const rise = 0.16
-  const steps = 11
-  const depth = 0.45
+  const rise = 0.18
+  const steps = 13
+  const depth = 0.5
   const stepPads = []
 
   // 石阶：从外(低)到门口(高)
