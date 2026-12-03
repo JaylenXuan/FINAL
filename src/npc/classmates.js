@@ -34,9 +34,11 @@ export class Classmates {
 
     this._tmp = new THREE.Vector3()
     this._build()
-    // 新版教室同学都是程序化 3D，不再需要 12MB VRM；保留旧方法但不再加载
+    // 01 班固定保留原来的三人组；鲸鱼娘的 VRM 只加载一次，离开教室时缓存复用。
     this._whaleStarted = true
     this._whaleTimer = 0
+    this.whaleScene = null
+    this.whaleVrm = null
   }
 
   _build() {
@@ -76,6 +78,12 @@ export class Classmates {
 
   _assignRoom(room) {
     if (!room) return
+    // 01 班是剧情固定班：鲸鱼娘 / 奶龙 / 奶蛙不能被随机角色顶掉。
+    // 其余主题教室每间随机 3 个参考图角色。
+    if (room.id === 'classroom') {
+      this._assignOriginals()
+      return
+    }
     const ids = [...this.rosterIds]
     for (let i = ids.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
@@ -90,10 +98,52 @@ export class Classmates {
       cm.object = proto
       cm.character = id
       cm.name = this._characterName(id)
+      cm.kind = 'roster'
+      cm.vrm = null
       proto.position.set(0, 0, 0)
       proto.rotation.set(0, 0, 0)
       proto.visible = true
       cm.group.add(proto)
+    })
+  }
+
+  _assignOriginals() {
+    const defs = [
+      { id: 'cm_whale', name: '鲸鱼娘', kind: 'vrm', lines: ['CM_1', 'CM_1B', 'CM_1C'] },
+      { id: 'cm_naiwa', name: '奶蛙', kind: 'mascot', lines: ['CM_3', 'CM_3B', 'CM_3C'] },
+      { id: 'cm_nailong', name: '奶龙', kind: 'mascot', lines: ['CM_2', 'CM_2B', 'CM_2C'] }
+    ]
+    this.list.forEach((cm, i) => {
+      const d = defs[i]
+      if (!d) return
+      if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
+      cm.id = d.id
+      cm.name = d.name
+      cm.line = d.lines[0]
+      cm.lines = d.lines
+      cm.kind = d.kind
+      cm.character = d.id
+      cm.vrm = null
+      cm.billboard = false
+      if (d.kind === 'vrm') {
+        if (this.whaleScene) {
+          cm.object = this.whaleScene
+          cm.group.add(this.whaleScene)
+          cm.vrm = this.whaleVrm
+        } else {
+          cm.object = this._placeholder()
+          cm.group.add(cm.object)
+          this._loadWhale(cm)
+        }
+      } else {
+        const g = new THREE.Group()
+        if (d.id === 'cm_nailong') this._buildNailong(g)
+        else this._buildNaiwa(g)
+        g.scale.setScalar(0.78)
+        g.position.y = 0.12
+        cm.object = g
+        cm.group.add(g)
+      }
     })
   }
 
@@ -499,9 +549,15 @@ export class Classmates {
     cm.billboard = true
   }
 
-  async _loadWhale() {
-    const cm = this.list.find((c) => c.kind === 'vrm')
+  async _loadWhale(cm = this.list.find((c) => c.kind === 'vrm')) {
     if (!cm) return
+    if (this.whaleScene) {
+      if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
+      cm.object = this.whaleScene
+      cm.group.add(this.whaleScene)
+      cm.vrm = this.whaleVrm
+      return
+    }
     const t0 = performance.now()
     try {
       // 动态引入：three-vrm 只在真正要加载 VRM 时才进主包
@@ -530,12 +586,17 @@ export class Classmates {
       const box2 = new THREE.Box3().setFromObject(vrm.scene)
       vrm.scene.position.y = -box2.min.y
       vrm.scene.rotation.y = Math.PI // VRM 默认朝 +Z，先面向房间内侧
-      cm.group.remove(cm.object)
-      cm.object = vrm.scene
-      cm.group.add(vrm.scene)
-      cm.vrm = vrm
-      this._seatVrm(vrm)
-      this.vrmReady = true
+      this.whaleScene = vrm.scene
+      this.whaleVrm = vrm
+      // 加载期间玩家可能已经离开 01 班，此时只缓存，不把鲸鱼娘塞进别的教室。
+      if (cm.kind === 'vrm') {
+        cm.group.remove(cm.object)
+        cm.object = vrm.scene
+        cm.group.add(vrm.scene)
+        cm.vrm = vrm
+        this._seatVrm(vrm)
+        this.vrmReady = true
+      }
       window.__PERF__?.push({ type: 'whale', dur: performance.now() - t0 })
       window.__BOOT__?.push({ name: 'vrm', t: +performance.now().toFixed(0), dur: +(performance.now() - t0).toFixed(0) })
       console.info('[classmates] 鲸鱼娘 VRM 已加载')
