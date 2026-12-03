@@ -175,6 +175,12 @@ export class Classmates {
     this._mascotPart(g, 'box', color, [0, y, z], [w, 0.018, 0.018])
   }
 
+  _charCheeks(g, color = 0xf3b49f, y = 1.12, z = 0.36, spread = 0.3) {
+    for (const side of [-1, 1]) {
+      this._mascotPart(g, 'sphere', color, [side * spread, y, z], [0.085, 0.045, 0.025])
+    }
+  }
+
   _charBody(g, {
     body, belly, headY = 1.24, bodyY = 0.72,
     bodyScale = [0.44, 0.5, 0.38], headScale = [0.46, 0.41, 0.4],
@@ -225,7 +231,10 @@ export class Classmates {
       const belly = 0xf8efc9
       const green = 0x5f8f42
       this._charBody(g, { body, belly, headY: 1.24, bodyY: 0.7, bodyScale: [0.46, 0.5, 0.4], headScale: [0.49, 0.42, 0.42], bellyScale: [0.3, 0.36, 0.08], eyeY: 1.3, eyeZ: 0.37, eyeSize: 1.1 })
+      // 奶蛙是梨形/水滴形，不是标准圆球
+      this._mascotPart(g, 'sphere', body, [0, 0.47, 0.01], [0.43, 0.3, 0.37])
       this._charArms(g, body, 0x9b7b36, 'cheek')
+      this._charCheeks(g, 0xf2b8a4, 1.15, 0.37, 0.3)
       this._charMouth(g, 1.17, 0.4, 0.15, 0x6b4a20)
       if (id === 'grubA') {
         this._mascotLimb(g, green, new THREE.Vector3(-0.12, 1.6, 0.02), new THREE.Vector3(-0.22, 1.82, 0.02), 0.035)
@@ -245,13 +254,15 @@ export class Classmates {
     }
 
     if (id === 'dino') {
-      const body = 0xf1b93a
+      const body = 0xf2a33c
       const belly = 0xf8e7b8
-      const horn = 0xe9d6a8
-      this._charBody(g, { body, belly, headY: 1.24, bodyY: 0.7, bodyScale: [0.43, 0.49, 0.38], headScale: [0.44, 0.42, 0.42], eyeY: 1.28, eyeZ: 0.36, eyeSize: 1.15, iris: 0x37834a })
-      this._charArms(g, body, 0x8b6338)
-      this._charHorn(g, -0.22, 1.55, 0.02, horn, 0.9, -0.22)
-      this._charHorn(g, 0.22, 1.55, 0.02, horn, 0.9, 0.22)
+      const horn = 0xf0d9a6
+      this._charBody(g, { body, belly, headY: 1.24, bodyY: 0.7, bodyScale: [0.46, 0.5, 0.4], headScale: [0.47, 0.42, 0.42], eyeY: 1.28, eyeZ: 0.36, eyeSize: 1.12, iris: 0x37834a })
+      this._charArms(g, body, 0xd17a2c)
+      this._charCheeks(g, 0xf5b38e, 1.13, 0.38, 0.3)
+      // 奶龙的小角要露在头顶前侧，不能埋在头发里
+      this._charHorn(g, -0.27, 1.57, 0.25, horn, 1.0, -0.28)
+      this._charHorn(g, 0.27, 1.57, 0.25, horn, 1.0, 0.28)
       this._mascotPart(g, 'sphere', body, [0, 1.15, 0.35], [0.22, 0.13, 0.17])
       this._mascotPart(g, 'sphere', 0x5a2e20, [0, 1.12, 0.46], [0.13, 0.08, 0.045])
       this._mascotPart(g, 'sphere', 0xce5f55, [0, 1.08, 0.475], [0.07, 0.035, 0.025])
@@ -290,6 +301,7 @@ export class Classmates {
       this._mascotPart(g, 'sphere', orange, [0, 1.12, 0.4], [0.27, 0.17, 0.1])
       this._mascotPart(g, 'sphere', 0x8f4a25, [0, 1.15, 0.48], [0.1, 0.035, 0.025])
       this._charMouth(g, 1.03, 0.43, 0.12, 0x5c3a1f)
+      this._charCheeks(g, 0xf0a58d, 1.02, 0.4, 0.32)
       // 头顶橘子
       this._mascotPart(g, 'sphere', orange, [0, 1.67, 0.02], [0.18, 0.15, 0.18])
       this._mascotPart(g, 'cone', 0x4f8f3c, [0.12, 1.79, 0.02], [0.08, 0.13, 0.03], [0, 0, 0.5])
@@ -311,8 +323,8 @@ export class Classmates {
       // 耳朵 + 牛角
       this._mascotPart(g, 'sphere', body, [-0.43, 1.46, 0.02], [0.12, 0.09, 0.08])
       this._mascotPart(g, 'sphere', body, [0.43, 1.46, 0.02], [0.12, 0.09, 0.08])
-      this._mascotPart(g, 'cone', 0x7c4c32, [-0.28, 1.6, 0.02], [0.09, 0.23, 0.09], [0, 0, -0.4])
-      this._mascotPart(g, 'cone', 0x7c4c32, [0.28, 1.6, 0.02], [0.09, 0.23, 0.09], [0, 0, 0.4])
+      this._mascotPart(g, 'cone', 0x6b402a, [-0.34, 1.63, 0.27], [0.1, 0.26, 0.1], [0.12, 0, -0.55])
+      this._mascotPart(g, 'cone', 0x6b402a, [0.34, 1.63, 0.27], [0.1, 0.26, 0.1], [0.12, 0, 0.55])
       this._mascotPart(g, 'sphere', muzzle, [0, 1.1, 0.4], [0.28, 0.17, 0.1])
       this._mascotPart(g, 'sphere', 0xb76e62, [0, 1.12, 0.48], [0.09, 0.035, 0.025])
       // 困倦的上眼皮
@@ -321,6 +333,7 @@ export class Classmates {
         this._mascotPart(g, 'box', 0x6b4a20, [side * 0.18, 1.36, 0.41], [0.16, 0.018, 0.018], [0, 0, side * 0.12])
       }
       this._charMouth(g, 1.02, 0.43, 0.13, 0x5b3b1e)
+      this._charCheeks(g, 0xedaa9d, 1.05, 0.4, 0.31)
       this._charTail(g, body, 0.5, -0.38, 1.0)
       this._mascotPart(g, 'sphere', 0x6b4a2d, [0, 0.44, -0.58], [0.09, 0.08, 0.09])
       return g
@@ -340,6 +353,7 @@ export class Classmates {
     this._mascotPart(g, 'sphere', body, [0, 1.1, 0.37], [0.2, 0.12, 0.16])
     this._mascotPart(g, 'sphere', 0x6b3b22, [0, 1.12, 0.46], [0.075, 0.055, 0.04])
     this._charMouth(g, 1.03, 0.44, 0.12, 0x5b3b1e)
+    this._charCheeks(g, 0xf0b088, 1.08, 0.39, 0.29)
     // 袋鼠大脚 + 尾巴
     for (const side of [-1, 1]) {
       this._mascotPart(g, 'sphere', body, [side * 0.25, 0.08, 0.47], [0.17, 0.07, 0.25])
