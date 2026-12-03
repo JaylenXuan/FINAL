@@ -68,9 +68,11 @@ export function buildAvenue(scene, { x, z0, z1, width = 38, heightAt }) {
 
   // 底层石板：分段贴合地形，避免一块大平板悬空
   const seg = 8
+  const pads = []
   for (let z = z0; z < z1; z += seg) {
     const yy = h(x, z + seg / 2)
     g.add(box(width, 0.08, seg + 0.15, MAT.paving, x, yy + 0.04, z + seg / 2))
+    pads.push({ x, z: z + seg / 2, hx: width / 2, hz: seg / 2, top: yy + 0.08 })
   }
 
   // 横向深色石带（照片里草坪之间被石板路切开）
@@ -134,5 +136,5 @@ export function buildAvenue(scene, { x, z0, z1, width = 38, heightAt }) {
   g.add(sign)
 
   scene.add(g)
-  return { group: g, center: { x, z: centerZ }, height: h0 }
+  return { group: g, pads, center: { x, z: centerZ }, height: h0 }
 }

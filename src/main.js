@@ -294,7 +294,11 @@ async function main() {
   })
 
   // 百万大道：图书馆—教学楼 C—行政楼之间的整段轴线，草坪与石板路统一
-  buildAvenue(scene, { x: -268, z0: -240, z1: -150, width: 20, heightAt })
+  const avenue = buildAvenue(scene, { x: -268, z0: -240, z1: -150, width: 20, heightAt })
+  world.stepPads = world.stepPads || []
+  for (const p of avenue.pads) {
+    world.stepPads.push({ ...p, cos: 1, sin: 0 })
+  }
 
   // 水池用 OSM 自带的真实水面，不再叠自定义深色水池
 
