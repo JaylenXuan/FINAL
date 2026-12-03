@@ -79,16 +79,16 @@ export function buildAvenue(scene, { x, z0, z1, width = 38, heightAt }) {
     g.add(box(width + 2, 0.07, 4.2, MAT.pavingDark, x, yy + 0.09, zz))
   }
 
-  // 两块大草坪：18m 宽、24m 深，四周石材收边
+  // 两块草坪：12m 宽、22m 深，四周石材收边（水池在东侧，草坪不再压水）
   const lawns = [z0 + 26, z0 + 58]
   for (const zz of lawns) {
     const yy = h(x, zz)
-    g.add(box(18, 0.16, 24, MAT.lawn, x, yy + 0.14, zz))
+    g.add(box(12, 0.16, 22, MAT.lawn, x, yy + 0.14, zz))
     for (const [w, d, dx, dz] of [
-      [18.4, 0.24, 0, -12.1],
-      [18.4, 0.24, 0, 12.1],
-      [0.24, 24.2, -9.2, 0],
-      [0.24, 24.2, 9.2, 0]
+      [12.4, 0.24, 0, -11.1],
+      [12.4, 0.24, 0, 11.1],
+      [0.24, 22.2, -6.2, 0],
+      [0.24, 22.2, 6.2, 0]
     ]) {
       g.add(box(w, 0.12, d, MAT.curb, x + dx, yy + 0.12, zz + dz))
     }

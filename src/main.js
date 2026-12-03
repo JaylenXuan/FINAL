@@ -12,6 +12,7 @@ import { pavingTexture } from './campus/world/facade.js'
 import { buildLibraryGate } from './campus/world/library-gate.js'
 import { buildAvenue } from './campus/world/avenue.js'
 import { createWallPlaque } from './campus/world/plaque.js'
+import { buildReflectingPool } from './campus/world/pool.js'
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js'
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json'
@@ -270,7 +271,10 @@ async function main() {
   })
 
   // 百万大道：图书馆—教学楼 C—行政楼之间的整段轴线，草坪与石板路统一
-  buildAvenue(scene, { x: -277, z0: -245, z1: -145, width: 38, heightAt })
+  buildAvenue(scene, { x: -272, z0: -240, z1: -150, width: 26, heightAt })
+
+  // 图书馆东立面前的镜面水池：南北向长条，紧贴图书馆，大道草坪退到水池东侧
+  buildReflectingPool(scene, { x: -291, z: -195, length: 88, width: 9, heightAt })
 
   // 教学楼 C / D 外墙的木牌（B 的挂在门旁）
   createWallPlaque(scene, {
