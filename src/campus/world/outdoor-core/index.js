@@ -1,0 +1,48 @@
+import { layout } from './layout.js'
+import { buildTeachingBPortal } from './teaching-b-portal.js'
+import { buildMillionAvenue } from './million-avenue.js'
+import { buildLibraryEntrance } from './library-entrance.js'
+import { buildFlagCorridorV2 } from './flag-corridor-v2.js'
+
+/**
+ * 室外核心区 v2 总装入口（统一接收 layout + heightAt，汇总 stepPads / colliders / interactables / anchors）。
+ *
+ * 完整 4 大核心模块：
+ *   - teaching-b-portal.js（教学楼 B 90° 西门头 + 前坪 + 3 块实拍行草木牌）
+ *   - million-avenue.js（百万大道贴坡铺装 / 中央草坪 / 2026 标志 / 行道树 / 紫红旗灯杆）
+ *   - library-entrance.js（大学图书馆 45° 斜向弧形悬挑入口 + 18 级严格单调台阶）
+ *   - flag-corridor-v2.js（L 形双段国旗走廊 + Welcome 紫幅 + 双排 10 国旗）
+ */
+export function buildOutdoorCore(scene, world, { heightAt, optionalBuilders = [] } = {}) {
+  const builders = [
+    buildTeachingBPortal,
+    buildMillionAvenue,
+    buildLibraryEntrance,
+    buildFlagCorridorV2,
+    ...optionalBuilders
+  ]
+  const groups = []
+  let entranceAnchor = null
+
+  world.stepPads = world.stepPads || []
+  world.interactables = world.interactables || []
+  world.zones.outdoor.extraColliders = world.zones.outdoor.extraColliders || []
+
+  for (const fn of builders) {
+    if (typeof fn !== 'function') continue
+    const res = fn(scene, { layout, heightAt })
+    if (!res) continue
+    if (res.group) groups.push(res.group)
+    for (const pad of res.stepPads || []) world.stepPads.push(pad)
+    for (const col of res.colliders || []) world.zones.outdoor.extraColliders.push(col)
+    for (const it of res.interactables || []) world.interactables.push(it)
+    for (const a of res.anchors || []) {
+      world.anchors.set(a.id, a)
+      if (a.id === 'a_teach_entrance') entranceAnchor = a
+    }
+  }
+
+  return { layout, groups, entranceAnchor }
+}
+
+export { layout }

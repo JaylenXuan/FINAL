@@ -190,8 +190,20 @@ function wallGeometry(poly, y0, y1, uScale, vScale, tint = 1) {
 
 /* ---------------- 道路 / 铺装 ---------------- */
 
-function ribbonGeometry(path, width, y, uvScale = 8) {
-  if (path.length < 2) return null
+function ribbonGeometry(rawPath, width, y, uvScale = 8) {
+  if (rawPath.length < 2) return null
+  // 按 ≤6m 细分长路段：避免 40-80m 路段像直桥一样跨过地形凹地/水池压平区，导致玩家脚底低于路面网格而陷腿
+  const path = [rawPath[0]]
+  for (let i = 0; i < rawPath.length - 1; i++) {
+    const a = rawPath[i]
+    const b = rawPath[i + 1]
+    const segLen = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const steps = Math.max(1, Math.ceil(segLen / 6))
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps
+      path.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+    }
+  }
   const half = width / 2
   const left = []
   const right = []
@@ -547,11 +559,12 @@ export function buildCampusOSM(data, scene, options = {}) {
     for (const [px, pz] of w.polygon) rMax = Math.max(rMax, Math.hypot(px - wcx, pz - wcz))
     waterPlanes.push({ poly: w.polygon, cx: wcx, cz: wcz, r: rMax, level: heightAt(wcx, wcz) })
   }
-  // 水池：把周围压平到 waterLevel，水面就比岸低不了多少 —— 之前压到 level-0.35 而水面在 level+0.05，
-  // 中间露了 40cm 的缝，从侧面能看见水面下面是草。
+  // 水池：中小型镜面池（如 w732726579）收缩压平缓冲到 +6m、浅压 14cm，避免把周围 70m 内的道路广场挖塌；
+  // 大水库仍保持原有平滑缓冲。
   for (const w of waterPlanes) {
-    w.surface = w.level - 0.32
-    addFlatSpot(w.cx, w.cz, w.r + 26, w.surface - 0.05)
+    const isMirrorPool = w.r < 60
+    w.surface = w.level - (isMirrorPool ? 0.14 : 0.32)
+    addFlatSpot(w.cx, w.cz, w.r + (isMirrorPool ? 6 : 26), w.surface - (isMirrorPool ? 0.04 : 0.05))
   }
   // 运动场要平：跑道建在坡上会变成滑梯
   const pitchLevels = new Map()
@@ -780,53 +793,55 @@ export function buildCampusOSM(data, scene, options = {}) {
     // 石岸：按形心整体放大 3%，不要「每个顶点沿法线外推 1.6m」——
     // 凹多边形那样外推会自交，earcut 三角化后会吐出几条横跨整个池子的薄片，
     // 在水面高度上看起来就是一条不该存在的横带。按形心缩放永远不会自交。
-    const rim = w.poly.map(([x, z]) => [cx + (x - cx) * 1.03, cz + (z - cz) * 1.03])
+    const rimScale = w.r < 60 ? 1.016 : 1.03
+    const rim = w.poly.map(([x, z]) => [cx + (x - cx) * rimScale, cz + (z - cz) * rimScale])
     // 水面必须是一个水平面：取该水体压平后的高度，别跟着地形一起歪
     rimGeos.push(polygonPlane(rim, w.surface - 0.015))
     shallowGeos.push(polygonPlane(w.poly, w.surface + 0.02))
 
-    const inner = w.poly.map(([x, z]) => [cx + (x - cx) * 0.982, cz + (z - cz) * 0.982])
-    deepGeos.push(polygonPlane(inner, w.surface + 0.04))
+    const inner = w.poly.map(([x, z]) => [cx + (x - cx) * 0.986, cz + (z - cz) * 0.986])
+    deepGeos.push(polygonPlane(inner, w.surface + 0.038))
   }
   if (rimGeos.length) {
     const m = new THREE.Mesh(
       mergeGeometries(rimGeos),
-      new THREE.MeshStandardMaterial({ color: 0x938b7c, roughness: 0.95 })
+      new THREE.MeshStandardMaterial({ color: 0x5c6064, roughness: 0.88 })
     )
     m.receiveShadow = true
+    m.name = 'osm_water_rim'
     root.add(m)
   }
   if (shallowGeos.length) {
-    root.add(
-      new THREE.Mesh(
-        mergeGeometries(shallowGeos),
-        new THREE.MeshPhysicalMaterial({
-          color: 0x41646c,
-          roughness: 0.08,
-          metalness: 0.35,
-          envMapIntensity: 1.6,
-          clearcoat: 1,
-          clearcoatRoughness: 0.04,
-          normalMap: rippleNormal(),
-          normalScale: new THREE.Vector2(0.16, 0.16),
-          polygonOffset: true,
-          polygonOffsetFactor: -2
-        })
-      )
+    const shallow = new THREE.Mesh(
+      mergeGeometries(shallowGeos),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x183038,
+        roughness: 0.03,
+        metalness: 0.45,
+        envMapIntensity: 2.2,
+        clearcoat: 1,
+        clearcoatRoughness: 0.02,
+        normalMap: rippleNormal(),
+        normalScale: new THREE.Vector2(0.06, 0.06),
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      })
     )
-    root.add(
-      new THREE.Mesh(
-        mergeGeometries(deepGeos),
-        new THREE.MeshPhysicalMaterial({
-          color: 0x244a54,
-          roughness: 0.04,
-          metalness: 0.25,
-          envMapIntensity: 1.9,
-          transparent: true,
-          opacity: 0.86
-        })
-      )
+    shallow.name = 'osm_water_shallow'
+    root.add(shallow)
+    const deep = new THREE.Mesh(
+      mergeGeometries(deepGeos),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x0e2027,
+        roughness: 0.02,
+        metalness: 0.35,
+        envMapIntensity: 2.4,
+        transparent: true,
+        opacity: 0.88
+      })
     )
+    deep.name = 'osm_water_deep'
+    root.add(deep)
   }
 
   /* ---------- 道路：人行道 → 车行道 ---------- */
@@ -1003,8 +1018,8 @@ export function buildCampusOSM(data, scene, options = {}) {
     const plinthPoly = offsetPolygon(b.polygon, 1.018)
     polyColliders.push({ poly: plinthPoly, bbox: bboxOf(plinthPoly) })
 
-    // 登记「可以进去」的楼：教学 / 图书馆 / 行政 / 学生中心 / 科研，体量够大的
-    if (ENTERABLE.test(`${b.name || ''} ${b.nameEn || ''}`) && area > 600 && enterable.length < 6) {
+    // 登记「可以进去」的楼：默认在 outdoor-core 模式下关闭（凹多边形内缩与包围盒横梁会刺穿斜墙伸到室外空中）
+    if (!options.disableOsmInteriors && ENTERABLE.test(`${b.name || ''} ${b.nameEn || ''}`) && area > 600 && enterable.length < 6) {
       enterable.push({ b, base, h })
     }
   }
@@ -1141,12 +1156,16 @@ export function buildCampusOSM(data, scene, options = {}) {
   }
 
   /* ---------- 树 ---------- */
-  const treePts = scatterTrees(view, boxes, LB).filter(([x, z]) => {
+  const keepTreePt = ([x, z]) => {
     for (const r of options.excludeTreeRects || []) {
       if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return false
     }
+    for (const poly of options.excludeTreePolys || []) {
+      if (pointInPoly(x, z, poly)) return false
+    }
     return true
-  })
+  }
+  const treePts = scatterTrees(view, boxes, LB).filter(keepTreePt)
   let treeCount = 0
   if (treePts.length) {
     // 树干 + 三根分叉：近处能看出是一棵有结构的树，而不是一根棍子顶个球
@@ -1229,7 +1248,7 @@ export function buildCampusOSM(data, scene, options = {}) {
   }
 
   /* ---------- 棕榈 ---------- */
-  const palmPts = scatterPalms(view, boxes)
+  const palmPts = scatterPalms(view, boxes).filter(keepTreePt)
   if (palmPts.length) {
     // 树干和叶片分开两个实例网格：树干是棕色，叶片是绿色，不能再共用一套材质
     const palmsTrunk = new THREE.InstancedMesh(
@@ -1820,6 +1839,7 @@ export function buildCampusOSM(data, scene, options = {}) {
   for (let i = 0; i < buildings.length; i++) {
     const b = buildings[i]
     if (!b.polygon || b.polygon.length < 3) continue
+    if ((options.skipAutoEntranceIds || []).includes(b.id)) continue
     const area = Math.abs(signedArea(b.polygon))
     if (area < 520 || (b.height || 0) < 6) continue
 
@@ -1921,7 +1941,7 @@ export function buildCampusOSM(data, scene, options = {}) {
    * 官网写「以廊联系校园」，OSM 里没有连廊要素，只能按距离推：
    * 两栋楼轮廓最近点小于 32m 就认为是一个建筑群，在 4.2–9.8m 之间架一条玻璃廊。
    */
-  {
+  if (!options.disableAutoBridges) {
     const bridgeGeos = []
     const cand = []
     for (let i = 0; i < buildings.length; i++) {
@@ -2157,7 +2177,8 @@ export function buildCampusOSM(data, scene, options = {}) {
   }
   for (const [x, z] of treePts) addTreeCollider(x, z, 0.36, 'broadleaf')
   for (const [x, z] of palmPts) addTreeCollider(x, z, 0.3, 'palm')
-  zones.outdoor.extraColliders = treeColliders
+  // 拆分为独立数组：防止后续 outdoor-core 往 extraColliders 追加建筑/玻璃幕墙/雕塑碰撞盒时误触发撞树眩晕
+  zones.outdoor.extraColliders = [...treeColliders]
   zones.outdoor.treeColliders = treeColliders
 
   const stats = {

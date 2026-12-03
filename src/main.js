@@ -13,6 +13,7 @@ import { buildLibraryGate } from './campus/world/library-gate.js'
 import { buildAvenue } from './campus/world/avenue.js'
 import { createWallPlaque } from './campus/world/plaque.js'
 import { buildFlagCorridor } from './campus/world/flag-corridor.js'
+import { buildOutdoorCore, layout as outdoorLayout } from './campus/world/outdoor-core/index.js'
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js'
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
 import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json'
@@ -249,13 +250,28 @@ async function main() {
   let classroomData = null
   let classEntrance = null
 
+  const legacyOutdoor = params.get('legacyOutdoor') === '1'
+
   if (useCampusOsm) {
     const tCampus = performance.now()
-    world = buildCampusOSM(campusData, scene, {
-      // 百万大道范围内不再散落 OSM 树，只保留手工点的 6 棵
-      excludeTreeRects: [{ x0: -345, x1: -220, z0: -245, z1: -100 }],
-      hideAnchorSigns: ['a_library']
-    })
+    world = buildCampusOSM(
+      campusData,
+      scene,
+      legacyOutdoor
+        ? {
+            // 旧版兼容开关：?legacyOutdoor=1 可一键回滚
+            excludeTreeRects: [{ x0: -345, x1: -220, z0: -245, z1: -100 }],
+            hideAnchorSigns: ['a_library']
+          }
+        : {
+            // outdoor-core v2：清除核心区（百万大道/图书馆台阶/国旗走廊水池广场/TB前坪）OSM 随机树，关掉凹楼越界室内梁与乱拉连桥
+            excludeTreePolys: outdoorLayout.LANDMARKS.OSM_CLEANUP.excludeTreePolys,
+            hideAnchorSigns: outdoorLayout.LANDMARKS.OSM_CLEANUP.hideAnchorSigns,
+            skipAutoEntranceIds: outdoorLayout.LANDMARKS.OSM_CLEANUP.skipAutoEntranceIds,
+            disableOsmInteriors: true,
+            disableAutoBridges: true
+          }
+    )
     bootMark('campus', performance.now() - tCampus)
     campusSource = 'osm'
   } else {
@@ -268,68 +284,78 @@ async function main() {
   // 7 间主题教室的标志物：数据驱动，位置来自 data/landmarks.json
   const landmarkObjects = landmarkData ? createLandmarks(scene, landmarkData) : []
 
-  // 图书馆东立面近景大门：正对校园中心，与 B 栋斜相对
-  const libGate = buildLibraryGate(scene, {
-    x: -305.5,
-    z: -187,
-    rotationY: Math.PI / 2,
-    heightAt
-  })
-  world.stepPads = world.stepPads || []
-  for (const s of libGate.stepPads) {
-    world.stepPads.push({
-      x: -305.5 + s.localZ,
+  if (!legacyOutdoor) {
+    const outdoorCore = buildOutdoorCore(scene, world, { heightAt })
+    if (outdoorCore.entranceAnchor) classEntrance = outdoorCore.entranceAnchor
+    // 更新图书馆传送锚点到东北 45° 真入口前广场（不再落在旧东南凹院）
+    const lib = outdoorLayout.LANDMARKS.LIBRARY_GATE
+    const libPrev = world.anchors.get('a_library')
+    if (libPrev) {
+      libPrev.pos.set(lib.stepsFoot.x + lib.dir.x * 2.6, 0, lib.stepsFoot.z + lib.dir.z * 2.6)
+      libPrev.yaw = outdoorLayout.playerYawDegForDir(-lib.dir.x, -lib.dir.z)
+    }
+  } else {
+    // 图书馆东立面近景大门（旧版回滚路径）
+    const libGate = buildLibraryGate(scene, {
+      x: -305.5,
       z: -187,
-      hx: s.half,
-      hz: 11.6,
-      cos: 1,
-      sin: 0,
-      top: s.top
+      rotationY: Math.PI / 2,
+      heightAt
     })
-  }
-  world.zones.outdoor.extraColliders = world.zones.outdoor.extraColliders || []
-  world.zones.outdoor.extraColliders.push({
-    min: new THREE.Vector3(-306.0, 0, -198.2),
-    max: new THREE.Vector3(-304.9, 12, -175.8)
-  })
-
-  // 百万大道：图书馆—教学楼 C—行政楼之间的整段轴线，草坪与石板路统一
-  const avenue = buildAvenue(scene, { x: -268, z0: -240, z1: -150, width: 20, heightAt })
-  world.stepPads = world.stepPads || []
-  for (const p of avenue.pads) {
-    world.stepPads.push({ ...p, cos: 1, sin: 0 })
-  }
-
-  // 水池用 OSM 自带的真实水面，不再叠自定义深色水池
-
-  // 国旗走廊：水池南侧、学生中心与教学楼之间，东西向（?noCorridor=1 可隐藏排查）
-  if (params.get('noCorridor') !== '1') {
-    const corridor = buildFlagCorridor(scene, { x0: -340, x1: -250, z: -115, width: 5.6, height: 4.3, heightAt })
     world.stepPads = world.stepPads || []
-    world.stepPads.push({
-      x: -295,
-      z: -115,
-      hx: 45,
-      hz: 3.4,
-      cos: 1,
-      sin: 0,
-      top: corridor.baseY + 0.12
+    for (const s of libGate.stepPads) {
+      world.stepPads.push({
+        x: -305.5 + s.localZ,
+        z: -187,
+        hx: s.half,
+        hz: 11.6,
+        cos: 1,
+        sin: 0,
+        top: s.top
+      })
+    }
+    world.zones.outdoor.extraColliders = world.zones.outdoor.extraColliders || []
+    world.zones.outdoor.extraColliders.push({
+      min: new THREE.Vector3(-306.0, 0, -198.2),
+      max: new THREE.Vector3(-304.9, 12, -175.8)
+    })
+
+    // 百万大道（旧版回滚路径）
+    const avenue = buildAvenue(scene, { x: -268, z0: -240, z1: -150, width: 20, heightAt })
+    world.stepPads = world.stepPads || []
+    for (const p of avenue.pads) {
+      world.stepPads.push({ ...p, cos: 1, sin: 0 })
+    }
+
+    // 国旗走廊（旧版回滚路径）
+    if (params.get('noCorridor') !== '1') {
+      const corridor = buildFlagCorridor(scene, { x0: -340, x1: -250, z: -115, width: 5.6, height: 4.3, heightAt })
+      world.stepPads = world.stepPads || []
+      world.stepPads.push({
+        x: -295,
+        z: -115,
+        hx: 45,
+        hz: 3.4,
+        cos: 1,
+        sin: 0,
+        top: corridor.baseY + 0.12
+      })
+    }
+
+    // 教学楼 C / D 外墙的木牌（旧版回滚路径）
+    createWallPlaque(scene, {
+      x: -255.55,
+      y: heightAt(-255.55, -124) + 1.9,
+      z: -124,
+      rotY: -Math.PI / 2
+    })
+    createWallPlaque(scene, {
+      x: -272.1,
+      y: heightAt(-272.1, -124.6) + 1.9,
+      z: -124.6,
+      rotY: -2.34
     })
   }
-
-  // 教学楼 C / D 外墙的木牌（B 的挂在门旁）
-  createWallPlaque(scene, {
-    x: -255.55,
-    y: heightAt(-255.55, -124) + 1.9,
-    z: -124,
-    rotY: -Math.PI / 2
-  })
-  createWallPlaque(scene, {
-    x: -272.1,
-    y: heightAt(-272.1, -124.6) + 1.9,
-    z: -124.6,
-    rotY: -2.34
-  })
 
   // ?shadowMode=a：关掉 OSM 建筑投影，只保留角色/近景动态影（A/B 测试用）
   if (shadowMode === 'a') {
@@ -340,27 +366,36 @@ async function main() {
     })
   }
 
-  // 定制入口翼：默认贴住真实教学楼 B 的南立面（不再离 B 18m 用连廊接）
+  // 教学楼 B 走廊基准坐标：
+  // - outdoor-core v2 默认把走廊与室外建筑外观解耦，置于独立室内区 (4900, 0, 5000)，与 8 间教室同属室内空间，零外部穿模
+  // - ?legacyOutdoor=1 时沿用旧南侧贴楼坐标
   const teachPlaza = world.anchors.get('a_teach')
   const classsite = params.get('classsite')
   const siteOffset = (classsite || '').split(',').map(Number)
   const hasSiteOffset = !!classsite && siteOffset.length === 2 && siteOffset.every(Number.isFinite)
   const teachB = (campusData?.buildings || []).find((b) => b.name === '教学楼B' || b.nameEn === 'Teaching B')
   const bSouthZ = teachB ? Math.max(...teachB.polygon.map((p) => p[1])) : null
-  const siteX = (teachPlaza?.pos.x ?? 0) + (hasSiteOffset ? siteOffset[0] : 0)
-  const siteZ = hasSiteOffset
-    ? (teachPlaza?.pos.z ?? 0) + siteOffset[1]
-    : bSouthZ != null
-      ? bSouthZ + 10.4 / 2 + 0.2
-      : (teachPlaza?.pos.z ?? 0) + 20
-  // 地面有坡：取建筑占地范围内最高点再抬高，避免草地从教室里穿出来
-  let terrainMax = -Infinity
-  for (const dx of [-6, -3, 0, 3, 6]) {
-    for (const dz of [-6, -3, 0, 3, 6]) {
-      terrainMax = Math.max(terrainMax, heightAt(siteX + dx, siteZ + dz))
+  const corrIso = outdoorLayout.LANDMARKS.TEACHING_B.corridorOrigin
+  const siteX = legacyOutdoor
+    ? (teachPlaza?.pos.x ?? 0) + (hasSiteOffset ? siteOffset[0] : 0)
+    : corrIso.x
+  const siteZ = legacyOutdoor
+    ? hasSiteOffset
+      ? (teachPlaza?.pos.z ?? 0) + siteOffset[1]
+      : bSouthZ != null
+        ? bSouthZ + 10.4 / 2 + 0.2
+        : (teachPlaza?.pos.z ?? 0) + 20
+    : corrIso.z
+  let siteY = corrIso.y
+  if (legacyOutdoor) {
+    let terrainMax = -Infinity
+    for (const dx of [-6, -3, 0, 3, 6]) {
+      for (const dz of [-6, -3, 0, 3, 6]) {
+        terrainMax = Math.max(terrainMax, heightAt(siteX + dx, siteZ + dz))
+      }
     }
+    siteY = terrainMax + 0.15
   }
-  const siteY = terrainMax + 0.15
   const baseRoom = (worldData.rooms || []).find((r) => r.id === 'classroom')
   const FARB = 5000
   const roomThemeByZone = new Map()
@@ -375,7 +410,7 @@ async function main() {
   const CORR_W = 36
   const CORR_D = 4.2
   const CORR_H = 3.2
-  const CORR_Z = siteZ + BLD_D / 2 - 2.4
+  const CORR_Z = legacyOutdoor ? siteZ + BLD_D / 2 - 2.4 : corrIso.z
   const CORR_N = CORR_Z - CORR_D / 2
   const CORR_S = CORR_Z + CORR_D / 2
   const CLASS_DOOR_X = (i) => -CORR_W / 2 + 3.2 + i * ((CORR_W - 6.4) / 7)
@@ -524,13 +559,16 @@ async function main() {
         }
       }
     }
-    // 教室出口回到走廊对应门口，而不是直接回室外
-    for (const it of classWorld.interactables) world.interactables.push(it)
+    // 教室出口回到走廊对应门口，而不是直接回室外；文案显示「返回走廊」而非原始 id
+    for (const it of classWorld.interactables) {
+      if (it.anchorId && it.anchorId.startsWith('a_out_corridor_')) it.label = '返回走廊'
+      world.interactables.push(it)
+    }
     for (let i = 0; i < roomThemes.length; i++) {
       const exitId = `a_out_corridor_${i + 1}`
       world.anchors.set(exitId, {
         id: exitId,
-        label: roomThemes[i].nameEn,
+        label: '教学楼B 走廊',
         zone: 'corridor',
         pos: new THREE.Vector3(siteX + CLASS_DOOR_X(i), siteY, CORR_N + 1.15),
         yaw: -90
@@ -677,6 +715,7 @@ async function main() {
     const zFront = siteZ + BLD_D / 2
     const zBack = siteZ - BLD_D / 2
 
+    if (legacyOutdoor) {
     // 统一的窗框：近看不能只剩一块发灰的玻璃面。
     const addWindowFrame = (cx, cy, cz, rotY, w, h) => {
       const t = 0.075
@@ -1035,6 +1074,7 @@ async function main() {
     portalGlass.position.set(siteX, linkFloorY + 1.4, portalZ + 0.02)
     scene.add(portalGlass)
     }
+    } // end if (legacyOutdoor) 南侧旧翼楼外壳
 
     /* ---------- 走廊内部 ---------- */
     // 地板 / 天花
@@ -1052,7 +1092,7 @@ async function main() {
     northWall.receiveShadow = true
     scene.add(northWall)
 
-    // 南墙：中间留主入口
+    // 南墙：中间留主入口，并补一扇玻璃出口门 + 门框（独立走廊里出口视觉清晰）
     const southSeg = (CORR_W - 4.2) / 2
     for (const sx of [-1, 1]) {
       const seg = new THREE.Mesh(new THREE.BoxGeometry(southSeg, CORR_H, 0.18), wallMat)
@@ -1063,6 +1103,26 @@ async function main() {
     const southHead = new THREE.Mesh(new THREE.BoxGeometry(4.2, CORR_H - 2.9, 0.18), wallMat)
     southHead.position.set(siteX, siteY + 2.9 + (CORR_H - 2.9) / 2, CORR_S + 0.09)
     scene.add(southHead)
+    if (!legacyOutdoor) {
+      for (const sx of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.9, 0.22), trim)
+        post.position.set(siteX + sx * 2.02, siteY + 1.45, CORR_S + 0.06)
+        scene.add(post)
+      }
+      const exitLintel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.18, 0.22), trim)
+      exitLintel.position.set(siteX, siteY + 2.86, CORR_S + 0.06)
+      scene.add(exitLintel)
+      const exitGlass = new THREE.Mesh(new THREE.BoxGeometry(3.88, 2.74, 0.05), glass)
+      exitGlass.position.set(siteX, siteY + 1.38, CORR_S + 0.08)
+      scene.add(exitGlass)
+      const exitSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.15, 0.3),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture('EXIT', 'TO CAMPUS'), transparent: true })
+      )
+      exitSign.position.set(siteX, siteY + 2.98, CORR_S - 0.04)
+      exitSign.rotation.y = Math.PI
+      scene.add(exitSign)
+    }
 
     // 两端墙
     for (const sx of [-1, 1]) {
@@ -1125,14 +1185,16 @@ async function main() {
       })
     }
 
-    // 走廊主入口（从外面进来）/ 走廊出口
-    world.interactables.push({
-      zone: 'outdoor',
-      pos: new THREE.Vector3(siteX, 0, zFront + 1.1),
-      radius: 3.2,
-      anchorId: 'a_corridor',
-      label: '进入教学楼B'
-    })
+    // 走廊出口交互点（室外西门入口已由 teaching-b-portal.js 注册）
+    if (legacyOutdoor) {
+      world.interactables.push({
+        zone: 'outdoor',
+        pos: new THREE.Vector3(siteX, 0, zFront + 1.1),
+        radius: 3.2,
+        anchorId: 'a_corridor',
+        label: '进入教学楼B'
+      })
+    }
     world.interactables.push({
       zone: 'corridor',
       pos: new THREE.Vector3(siteX, siteY, CORR_S - 1.0),
@@ -1159,7 +1221,7 @@ async function main() {
     // 走廊也第三人称；龙不能被隐藏，否则进门像浮空摄像机
     world.indoorFollow.add('corridor')
 
-    // 走廊入口锚点（从室外进来）
+    // 走廊入口锚点（从室外进来，落在西端正对 01 班方向）
     world.anchors.set('a_corridor', {
       id: 'a_corridor',
       label: '教学楼B 走廊',
@@ -1168,57 +1230,54 @@ async function main() {
       yaw: -90
     })
 
-    // 出生点：门外正对主入口
-    classEntrance = {
-      id: 'a_teach_entrance',
-      label: '教学楼B 门口',
-      zone: 'outdoor',
-      pos: new THREE.Vector3(-218, 0, -158),
-      // 面向西侧新入口（+X 方向为东），锚点 yaw 用角度
-      yaw: 90
-    }
-    world.anchors.set(classEntrance.id, classEntrance)
-    world.anchors.set('a_out_corridor', {
-      id: 'a_out_corridor',
-      label: '教学楼B 门口',
-      zone: 'outdoor',
-      pos: classEntrance.pos.clone(),
-      yaw: 0
-    })
+    if (legacyOutdoor) {
+      // 旧版出生点与南侧翼楼墙体碰撞
+      classEntrance = {
+        id: 'a_teach_entrance',
+        label: '教学楼B 门口',
+        zone: 'outdoor',
+        pos: new THREE.Vector3(-218, 0, -158),
+        yaw: 90
+      }
+      world.anchors.set(classEntrance.id, classEntrance)
+      world.anchors.set('a_out_corridor', {
+        id: 'a_out_corridor',
+        label: '教学楼B 门口',
+        zone: 'outdoor',
+        pos: classEntrance.pos.clone(),
+        yaw: 0
+      })
 
-    // 翼楼墙体：前墙留 4m 主入口，玩家可以真正走进门框，不再是一整块空气墙
-    world.zones.outdoor.extraColliders = world.zones.outdoor.extraColliders || []
-    const pushWall = (cx, cz, w, d, h = BLD_FH) => {
+      world.zones.outdoor.extraColliders = world.zones.outdoor.extraColliders || []
+      const pushWall = (cx, cz, w, d, h = BLD_FH) => {
+        world.zones.outdoor.extraColliders.push({
+          min: new THREE.Vector3(cx - w / 2, 0, cz - d / 2),
+          max: new THREE.Vector3(cx + w / 2, h, cz + d / 2)
+        })
+      }
+      const entryGapW = 4.0
+      const frontSideW = (BLD_W - entryGapW) / 2
+      for (const sx of [-1, 1]) {
+        pushWall(siteX + sx * (entryGapW / 2 + frontSideW / 2), zFront, frontSideW, 0.32)
+      }
+      pushWall(siteX, zBack, BLD_W, 0.32)
+      for (const sx of [-1, 1]) {
+        pushWall(siteX + sx * (BLD_W / 2), (zFront + zBack) / 2, 0.32, BLD_D)
+        pushWall(siteX + sx * (CORR_W / 2), CORR_Z, 0.32, CORR_D, CORR_H)
+      }
+      pushWall(siteX, CORR_Z - CORR_D / 2, CORR_W, 0.32, CORR_H)
+      for (const [sx, lz] of [[-1, zFront + 4.8], [1, zFront + 2.8]]) {
+        const lx = siteX + sx * 2.65
+        world.zones.outdoor.extraColliders.push({
+          min: new THREE.Vector3(lx - 0.16, 0, lz - 0.16),
+          max: new THREE.Vector3(lx + 0.16, 2.7, lz + 0.16)
+        })
+      }
       world.zones.outdoor.extraColliders.push({
-        min: new THREE.Vector3(cx - w / 2, 0, cz - d / 2),
-        max: new THREE.Vector3(cx + w / 2, h, cz + d / 2)
+        min: new THREE.Vector3(siteX + 3.35 - 0.38, 0, zFront + 3.4 - 1.0),
+        max: new THREE.Vector3(siteX + 3.35 + 0.38, 0.95, zFront + 3.4 + 1.0)
       })
     }
-    const entryGapW = 4.0
-    const frontSideW = (BLD_W - entryGapW) / 2
-    for (const sx of [-1, 1]) {
-      pushWall(siteX + sx * (entryGapW / 2 + frontSideW / 2), zFront, frontSideW, 0.32)
-    }
-    pushWall(siteX, zBack, BLD_W, 0.32)
-    for (const sx of [-1, 1]) {
-      pushWall(siteX + sx * (BLD_W / 2), (zFront + zBack) / 2, 0.32, BLD_D)
-      // 走廊侧墙：防止从走廊穿进翼楼夹层
-      pushWall(siteX + sx * (CORR_W / 2), CORR_Z, 0.32, CORR_D, CORR_H)
-    }
-    // 走廊北墙（8 间教室门所在的墙）
-    pushWall(siteX, CORR_Z - CORR_D / 2, CORR_W, 0.32, CORR_H)
-    // 步道上的路灯和长椅是实体，不能直接穿过
-    for (const [sx, lz] of [[-1, zFront + 4.8], [1, zFront + 2.8]]) {
-      const lx = siteX + sx * 2.65
-      world.zones.outdoor.extraColliders.push({
-        min: new THREE.Vector3(lx - 0.16, 0, lz - 0.16),
-        max: new THREE.Vector3(lx + 0.16, 2.7, lz + 0.16)
-      })
-    }
-    world.zones.outdoor.extraColliders.push({
-      min: new THREE.Vector3(siteX + 3.35 - 0.38, 0, zFront + 3.4 - 1.0),
-      max: new THREE.Vector3(siteX + 3.35 + 0.38, 0.95, zFront + 3.4 + 1.0)
-    })
   }
 
   // 供 16 点刷点排除建筑
@@ -1238,7 +1297,7 @@ async function main() {
       max: new THREE.Vector3(maxX, 0, maxZ)
     }
   })
-  if (classEntrance) {
+  if (legacyOutdoor && classEntrance) {
     world.buildings.push({
       min: new THREE.Vector3(siteX - 20, 0, siteZ - 5.2),
       max: new THREE.Vector3(siteX + 20, 0, siteZ + 5.2)
@@ -1321,7 +1380,7 @@ async function main() {
       size: [maxX - minX, 2, maxZ - minZ]
     }
   })
-  if (classEntrance) {
+  if (legacyOutdoor && classEntrance) {
     mapBuildings.push({ pos: [siteX, 0, siteZ], size: [40, 2, 10.4] })
   }
   const mapData = {
@@ -1762,8 +1821,8 @@ async function main() {
       } else if (state.is(S.PLAY)) {
         // 答题面板开着时冻结角色，别在题目后面盲走
         if (!bits.questionOpen) player.update(dt, input, rig.camYaw)
-        // 走进/走出走廊时自动切 zone：门洞是实体的，但进来后要能按 E 进教室
-        if (player.zone === 'outdoor' || player.zone === 'corridor') {
+        // 旧版南翼支持走路进出走廊自动切 zone；v2 独立走廊通过 E 进出，无需室外矩形判定
+        if (legacyOutdoor && (player.zone === 'outdoor' || player.zone === 'corridor')) {
           const inCorridor =
             player.pos.x > siteX - CORR_W / 2 &&
             player.pos.x < siteX + CORR_W / 2 &&

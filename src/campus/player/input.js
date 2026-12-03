@@ -46,7 +46,8 @@ export class Input {
       canvas.addEventListener('click', () => {
         if (!locked() && canvas.requestPointerLock) {
           try {
-            canvas.requestPointerLock()
+            const ret = canvas.requestPointerLock()
+            if (ret && typeof ret.catch === 'function') ret.catch(() => {})
           } catch {
             /* 预览面板可能不允许，拖拽模式照样能用 */
           }

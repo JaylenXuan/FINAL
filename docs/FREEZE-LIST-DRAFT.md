@@ -82,3 +82,22 @@
 - **默认关闭**：正常进入游戏不生成街面角色；仅调试时 `?streetChars=1` 启用。
 - 代码保留 `src/npc/campus-characters.js` 和开关，**冻结前不删除**；12/4 不再改街面角色。
 - 猪猪侠、熊大、熊二、迪迦等第三方 IP 默认不进入演示画面，避免公开演示风险；演示后按方案 D 重做。
+
+### 室外核心区 v2（outdoor-core，12/3 总装定稿）
+> 默认启用 `src/campus/world/outdoor-core/`（42.25° 真实 OSM 斜向轴网），旧版模块保留并可通过 `?legacyOutdoor=1` 一键回滚。
+
+- **单一事实源**：`src/campus/world/outdoor-core/layout.js`（轴网 `U_NE=(+0.6724,-0.7402)`、`N_NW=(-0.7402,-0.6724)`）
+- **教学楼 B 西北主入口（90° 正对百万大道）**：`src/campus/world/outdoor-core/teaching-b-portal.js`
+  - 门头原点：`(-220.0, -183.0)`；交互点 `(-222.2, -185.0)`（半径 `3.6`）；出生点 / 出楼落点 `(-226.0, -188.5)`
+  - 门旁行草木牌：`src/campus/world/plaque.js` + `public/textures/plaque-walk-phone.jpg`（TB 左侧红褐竖格栅 + TC/TD 临街三处）
+- **室内走廊与 01–08 门（彻底解耦）**：`src/main.js` 独立原点 `(4900, 0, 5000)`，南侧玻璃 `EXIT` 门返回 `a_out_corridor`，与室外地形/OSM 墙体零穿模
+- **百万大道与 `2026 I♥CUHKSZ`**：`src/campus/world/outdoor-core/million-avenue.js`
+  - 中央草坪中心 `(-270.2, -152.4)`，14 棵合批行道树 + 树池框，8 根紫红双面竖旗灯杆（`学术界对话` / `工业界对话`）
+  - `2026 I♥CUHKSZ` 坐标 `(-238.5, -187.4)`，沿大道中轴朝西南正对图书馆与 TD 之间
+- **大学图书馆 45° 斜向入口**：`src/campus/world/outdoor-core/library-entrance.js`
+  - 东北凹口 `(-312.5, -211.0)`，18 级严格单调台阶（总高 `2.85m`）+ 8 折弧形铝板橙窗悬挑 + 红色竖联 + 双迎客松
+  - 锚点 `a_library` 自动落至台阶前广场，直面入口
+- **L 形双段国旗走廊与镜面水池**：`src/campus/world/outdoor-core/flag-corridor-v2.js` + `src/campus/world/campus-osm.js`
+  - `seg1 (-342,-145) -> (-296,-98.5)` + `seg2 (-296,-98.5) -> (-286.5,-109.0)`，北檐 `Welcome` 紫幅 + 双排 10 国旗 + 校训柱旗
+  - OSM 水池 `w732726579` 升级为深色镜面水池，压平缓冲收至 `r + 6m`；关闭 OSM 越界室内梁与自动连桥
+- **自动验收命令**：`npm.cmd run validate`、`node scripts/test-bits.mjs`（11/11）、`node scripts/check-outdoor-core.mjs`（55 地标 + 864 采样点）、`npm.cmd run build`
