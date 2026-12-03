@@ -1267,6 +1267,14 @@ async function main() {
     }
   }
 
+  // 走路进出走廊时自动切 zone，否则走廊里的 E 交互不生效
+  function enterZoneByWalk(zoneId, label) {
+    player.zone = zoneId
+    rig.setZone(zoneId)
+    applyZoneFx(zoneId)
+    ui.setZone(label)
+  }
+
   function goTo(anchorId, withFade = true) {
     const a = world.anchors.get(anchorId)
     if (!a) return
@@ -1585,6 +1593,16 @@ async function main() {
       } else if (state.is(S.PLAY)) {
         // 答题面板开着时冻结角色，别在题目后面盲走
         if (!bits.questionOpen) player.update(dt, input, rig.camYaw)
+        // 走进/走出走廊时自动切 zone：门洞是实体的，但进来后要能按 E 进教室
+        if (player.zone === 'outdoor' || player.zone === 'corridor') {
+          const inCorridor =
+            player.pos.x > siteX - CORR_W / 2 &&
+            player.pos.x < siteX + CORR_W / 2 &&
+            player.pos.z > CORR_N &&
+            player.pos.z < CORR_S
+          if (player.zone === 'outdoor' && inCorridor) enterZoneByWalk('corridor', '教学楼B 走廊')
+          else if (player.zone === 'corridor' && !inCorridor) enterZoneByWalk('outdoor', '教学楼B 门口')
+        }
         player.group.visible = !world.firstPersonZones.has(player.zone)
         handlePlayerEvents()
         spawnSprintTrail(dt)
