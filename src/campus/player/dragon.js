@@ -661,7 +661,8 @@ export function createDragon() {
   const trident = makeTrident()
   trident.position.set(0.42, 0.72, -0.3)
   trident.rotation.z = 0.06
-  body.add(trident)
+  // 外供模型时代不再显示程序化三叉戟/黑棍。
+  trident.visible = false
 
   // 握杆的手：不是「一个圆环套在杆上」（那样看着像杆子插穿了手掌），
   // 而是手掌竖着贴在杆外侧 + 四根手指绕过去 + 一根拇指压在上面。
@@ -808,35 +809,81 @@ export function createDragon() {
   let walkPhase = 0
   let walkBlend = 0
 
+  // 外供模型贴图里混进了一块近黑色的三叉戟/树杈状配件。
+  // 这里直接按贴图颜色删掉对应三角面，而不是把它涂成紫色继续留在角色旁边。
+  function removeDarkTriangles(mesh, map, threshold = 58) {
+    if (!mesh?.geometry || !map?.image?.width) return
+    try {
+      const image = map.image
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const g = canvas.getContext('2d', { willReadFrequently: true })
+      g.drawImage(image, 0, 0)
+      const pixels = g.getImageData(0, 0, canvas.width, canvas.height).data
+      const geo = mesh.geometry
+      const pos = geo.attributes.position
+      const uv = geo.attributes.uv
+      if (!pos || !uv) return
+      const index = geo.index
+      const triCount = index ? index.count / 3 : pos.count / 3
+      const keep = []
+      for (let t = 0; t < triCount; t++) {
+        let sr = 0
+        let sg = 0
+        let sb = 0
+        for (let k = 0; k < 3; k++) {
+          const vi = index ? index.getX(t * 3 + k) : t * 3 + k
+          const u = Math.min(0.999, Math.max(0, uv.getX(vi)))
+          const v = Math.min(0.999, Math.max(0, uv.getY(vi)))
+          const pi = ((1 - v) * canvas.height * canvas.width + u * canvas.width) * 4
+          sr += pixels[pi]
+          sg += pixels[pi + 1]
+          sb += pixels[pi + 2]
+        }
+        sr /= 3
+        sg /= 3
+        sb /= 3
+        if (sr < threshold && sg < threshold && sb < threshold + 22) continue
+        if (index) keep.push(index.getX(t * 3), index.getX(t * 3 + 1), index.getX(t * 3 + 2))
+        else keep.push(t * 3, t * 3 + 1, t * 3 + 2)
+      }
+      if (keep.length < triCount * 3) geo.setIndex(keep)
+    } catch {
+      // 贴图不可读时保留原模型，绝不影响加载。
+    }
+  }
+
   function updateGlbSkin(dt, opts) {
     if (!glbSkin) return
     const moving = !!opts.moving
     const speed = opts.speed || 0
     walkPhase += dt * (moving ? 7.5 + speed * 1.7 : 1.5)
     walkBlend += ((moving ? 1 : 0) - walkBlend) * Math.min(1, 10 * dt)
-    const amp = 0.62 * walkBlend
+    const amp = 0.46 * walkBlend
     const { mesh, orig } = glbSkin
     const pos = mesh.geometry.attributes.position
     const arr = pos.array
-    const hipY = 0.235
+    const hipY = 0.14
     const hipZ = 0.015
     for (let i = 0; i < pos.count; i++) {
       const x = orig[i * 3]
       const y = orig[i * 3 + 1]
       const z = orig[i * 3 + 2]
-      if (y >= hipY) {
+      // 只动脚掌附近的一圈顶点；棍子/尾巴/身体不参与，避免整块模型被拉扯闪烁。
+      const footRegion = y < 0.16 && Math.abs(x) < 0.24 && Math.abs(z) < 0.32
+      if (!footRegion) {
         arr[i * 3] = x
         arr[i * 3 + 1] = y
         arr[i * 3 + 2] = z
         continue
       }
       const side = x < 0 ? -1 : 1
-      // 只让真正靠外的左右腿摆动；中缝/尾根留一点权重。
-      const sideMask = Math.min(1, Math.abs(x) / 0.105)
-      const weight = Math.min(1, (hipY - y) / 0.16) * sideMask
+      const sideMask = Math.min(1, Math.abs(x) / 0.08)
+      const weight = Math.min(1, (0.16 - y) / 0.12) * sideMask
       const swing = Math.sin(walkPhase) * side
       const ang = swing * amp * weight
-      const lift = Math.max(0, swing) * 0.045 * weight
+      const lift = Math.max(0, swing) * 0.03 * weight
       const c = Math.cos(ang)
       const s = Math.sin(ang)
       const dy = y - hipY
@@ -976,7 +1023,7 @@ export function createDragon() {
 
   // 用户提供的标准紫色恶魔龙模型；加载成功后替换掉程序化外形，
   // 保留 root / bob / body 的移动、坡度、呼吸与倾斜驱动。
-  new GLTFLoader().load('/models/player/player-dragon.glb', (gltf) => {
+  const onDragonLoaded = (gltf) => {
     const visual = gltf.scene
     const size = new THREE.Box3().setFromObject(visual).getSize(new THREE.Vector3())
     if (size.y < 0.001) return
@@ -994,13 +1041,26 @@ export function createDragon() {
       const mat = o.material?.clone ? o.material.clone() : o.material
       if (mat) {
         if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace
-        mat.metalness = 0.02
+        mat.metalness = 0
         mat.roughness = 0.78
+        mat.transparent = false
+        mat.opacity = 1
+        mat.depthWrite = true
+        mat.depthTest = true
+        mat.alphaTest = 0
+        mat.vertexColors = false
+        mat.transmission = 0
+        mat.thickness = 0
+        mat.side = THREE.FrontSide
+        if (mat.color) mat.color.setHex(0x6b4a8a)
         o.material = mat
       }
     })
-    for (const child of body.children.slice()) child.visible = false
-    for (const leg of legs) leg.hip.visible = false
+    // 外供模型加载成功后直接移除程序化身体和腿，避免旧的三叉戟/翅膀叠在新模型上。
+    for (const child of body.children.slice()) body.remove(child)
+    for (const leg of legs) {
+      if (leg.hip.parent) leg.hip.parent.remove(leg.hip)
+    }
     body.add(visual)
     if (skinMesh?.geometry?.attributes?.position) {
       glbSkin = {
@@ -1008,9 +1068,7 @@ export function createDragon() {
         orig: skinMesh.geometry.attributes.position.array.slice()
       }
     }
-  }, undefined, (err) => {
-    console.warn('[player] 外供恶魔龙模型加载失败，保留程序化模型', err)
-  })
+  }
 
   return {
     group: root,

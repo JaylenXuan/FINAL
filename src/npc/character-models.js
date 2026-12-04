@@ -10,9 +10,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
  */
 const ASSETS = {
   grubB: { url: '/models/characters/naiwa-single.glb', type: 'glb', height: 1.02, color: null },
-  dino: { url: '/models/characters/nailong.fbx', type: 'fbx', height: 1.10, color: 0xf0a23c },
-  capyA: { url: '/models/characters/hippo.fbx', type: 'fbx', height: 1.04, color: 0xe8bd58 },
-  bullA: { url: '/models/characters/plush.fbx', type: 'fbx', height: 1.10, color: 0xe6b64f, biggestOnly: true },
+  dino: { url: '/models/characters/nailong.fbx', type: 'fbx', height: 1.10, color: 0xf5ad3f },
+  capyA: { url: '/models/characters/hippo.fbx', type: 'fbx', height: 1.04, color: 0xf1c64f },
+  bullA: { url: '/models/characters/plush.fbx', type: 'fbx', height: 1.10, color: 0xf2c64c, biggestOnly: true },
   rooA: { url: '/models/characters/rabbit-clean.glb', type: 'glb', height: 0.96, color: null }
 }
 
@@ -141,7 +141,22 @@ function tintAndDetail(root, id, color, height) {
   const size0 = box0.getSize(new THREE.Vector3())
   const center0 = box0.getCenter(new THREE.Vector3())
   const base = new THREE.Color(color ?? 0xffffff)
-  const dark = new THREE.Color(0x2b2118)
+  const white = new THREE.Color(0xfff7e4)
+  const irisColors = { dino: 0x4b8b45, capyA: 0x397a8f, bullA: 0x6b4b2a }
+  const iris = new THREE.Color(irisColors[id] ?? 0x4b8b45)
+  const pupil = new THREE.Color(0x2b2118)
+  const bellyColor = new THREE.Color(0xffe6ad)
+  const muzzleColor = new THREE.Color(
+    id === 'bullA' ? 0xf2b7a4 : id === 'capyA' ? 0xe8a75b : 0xf5b04a
+  )
+  const hornColor = new THREE.Color(0x6c4a2f)
+  const hoofColor = new THREE.Color(0x4f3422)
+  const eyeProfiles = {
+    dino: { y: 0.70, x: 0.105, rx: 0.065, ry: 0.050 },
+    capyA: { y: 0.68, x: 0.135, rx: 0.062, ry: 0.046 },
+    bullA: { y: 0.73, x: 0.085, rx: 0.060, ry: 0.044 }
+  }
+  const eyeProfile = eyeProfiles[id]
   const paint = new THREE.Color()
   root.updateMatrixWorld(true)
   root.traverse((mesh) => {
@@ -155,10 +170,33 @@ function tintAndDetail(root, id, color, height) {
       mesh.localToWorld(v)
       const x = (v.x - center0.x) / size0.x
       const y = (v.y - box0.min.y) / size0.y
+      const z = (v.z - center0.z) / size0.z
       paint.copy(base)
-      // 牛角/牛蹄单独压深，其余保持原模型体型。
-      if (id === 'bullA' && y > 0.80 && Math.abs(x) > 0.16) paint.copy(dark)
-      if (id === 'bullA' && y < 0.10) paint.copy(dark)
+
+      // 眼睛/嘴/肚皮全部用顶点色直接画在原模型表面，不再叠加会浮起来的贴片。
+      if (z > 0.10) {
+        if (y > 0.22 && y < 0.60 && Math.abs(x) < 0.32) paint.copy(bellyColor)
+        if (
+          y > (id === 'capyA' ? 0.53 : 0.55) &&
+          y < (id === 'capyA' ? 0.62 : 0.63) &&
+          Math.abs(x) < 0.16
+        ) paint.copy(muzzleColor)
+        if (eyeProfile) {
+          for (const side of [-1, 1]) {
+            const ex = (x - side * eyeProfile.x) / eyeProfile.rx
+            const ey = (y - eyeProfile.y) / eyeProfile.ry
+            const d = ex * ex + ey * ey
+            if (d < 1) {
+              paint.copy(white)
+              if (d < 0.32) paint.copy(iris)
+              if (d < 0.105) paint.copy(pupil)
+            }
+          }
+        }
+      }
+
+      if (id === 'bullA' && y > 0.80 && Math.abs(x) > 0.16) paint.copy(hornColor)
+      if (id === 'bullA' && y < 0.10) paint.copy(hoofColor)
       colors[i * 3] = paint.r
       colors[i * 3 + 1] = paint.g
       colors[i * 3 + 2] = paint.b
@@ -167,62 +205,10 @@ function tintAndDetail(root, id, color, height) {
     mesh.material = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.72,
-      metalness: 0.02
+      roughness: 0.78,
+      metalness: 0
     })
   })
-
-  const eyeProfiles = {
-    dino: { y: 0.71, x: 0.11, r: 0.030, iris: '#3f7d49' },
-    capyA: { y: 0.68, x: 0.15, r: 0.031, iris: '#2c6e8f' },
-    bullA: { y: 0.74, x: 0.06, r: 0.028, iris: '#3a2721' }
-  }
-  const eyeProfile = eyeProfiles[id]
-  if (eyeProfile) {
-    const eyeTexture = (irisColor) => {
-      const canvas = document.createElement('canvas')
-      canvas.width = canvas.height = 128
-      const g = canvas.getContext('2d')
-      g.clearRect(0, 0, 128, 128)
-      g.fillStyle = '#ffffff'
-      g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill()
-      g.fillStyle = irisColor
-      g.beginPath(); g.arc(64, 64, 34, 0, Math.PI * 2); g.fill()
-      g.fillStyle = '#11100e'
-      g.beginPath(); g.arc(64, 64, 17, 0, Math.PI * 2); g.fill()
-      g.fillStyle = 'rgba(255,255,255,.92)'
-      g.beginPath(); g.arc(51, 47, 7, 0, Math.PI * 2); g.fill()
-      const tex = new THREE.CanvasTexture(canvas)
-      tex.colorSpace = THREE.SRGBColorSpace
-      return tex
-    }
-    const tex = eyeTexture(eyeProfile.iris)
-    const eyeMat = new THREE.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-      side: THREE.DoubleSide
-    })
-    root.updateMatrixWorld(true)
-    const ray = new THREE.Raycaster()
-    const from = new THREE.Vector3()
-    const dir = new THREE.Vector3(0, 0, -1)
-    for (const side of [-1, 1]) {
-      const ex = side * size0.x * eyeProfile.x
-      const ey = box0.min.y + size0.y * eyeProfile.y
-      from.set(ex, ey, box0.max.z + 1)
-      ray.set(from, dir)
-      const hit = ray.intersectObject(root, true)[0]
-      // 贴片必须贴在眼窝的表面，不能用全身最大 z，否则会浮在身体前方。
-      const ez = hit ? hit.point.z + 0.002 : box0.max.z + 0.001
-      const eye = new THREE.Mesh(new THREE.CircleGeometry(eyeProfile.r, 24), eyeMat)
-      eye.position.set(ex, ey, ez)
-      eye.renderOrder = 4
-      eye.userData.noMerge = true
-      root.add(eye)
-    }
-  }
 
   if (id === 'grubB') {
     // 奶蛙：模型自带颜色；补一条屁股后面的尾巴（原模型尾巴位置在身前）
