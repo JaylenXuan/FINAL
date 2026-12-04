@@ -1030,7 +1030,7 @@ export function createDragon() {
     // root.scale 0.88；让最终世界高度保持原来的约 1.86m。
     visual.scale.setScalar((1.86 / 0.88) / size.y)
     // Tripo 模型正面默认朝 +Z；玩家局部前方是 -Z。
-    visual.rotation.y = Math.PI
+    visual.rotation.y = Math.PI / 2
     visual.position.y = -BODY_LIFT
     let skinMesh = null
     visual.traverse((o) => {
@@ -1053,10 +1053,6 @@ export function createDragon() {
         mat.thickness = 0
         mat.side = THREE.FrontSide
         if (mat.color) mat.color.setHex(0xffffff)
-        mat.onBeforeCompile = (shader) => {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n          if (diffuseColor.r + diffuseColor.g + diffuseColor.b < 0.08) discard;')
-        }
-        mat.customProgramCacheKey = () => 'playerDragonDarkDiscard'
         o.material = mat
       }
     })
