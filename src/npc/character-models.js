@@ -33,6 +33,7 @@ function normalizeMaterial(mesh, color) {
     if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace
     mat.roughness = 0.72
     mat.metalness = 0.02
+    mat.side = THREE.DoubleSide
   }
   mesh.material = mat
 }
