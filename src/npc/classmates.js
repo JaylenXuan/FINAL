@@ -728,9 +728,9 @@ export class Classmates {
         cm.object.rotation.y = cm.baseRotY + (cm.faceOffset || 0)
         continue
       }
-      // 立牌和 VRM 都转向镜头；坐着也能看清脸
+      // 始终面向玩家：玩家走到哪里，三个同学就转到哪里
       cm.object.rotation.y =
-        Math.atan2(camera.position.x - cm.group.position.x, camera.position.z - cm.group.position.z) +
+        Math.atan2(this.player.pos.x - cm.group.position.x, this.player.pos.z - cm.group.position.z) +
         (cm.faceOffset || 0)
     }
   }

@@ -1101,7 +1101,40 @@ export function createDragon() {
       o.receiveShadow = true
       const mat = o.material?.clone ? o.material.clone() : o.material
       if (mat) {
-        if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace
+        if (mat.map) {
+          mat.map.colorSpace = THREE.SRGBColorSpace
+          const img = mat.map.image
+          if (img && (img.width || img.videoWidth)) {
+            const w = img.width || img.videoWidth
+            const h = img.height || img.videoHeight
+            const cv = document.createElement('canvas')
+            cv.width = w; cv.height = h
+            const ctx = cv.getContext('2d')
+            ctx.drawImage(img, 0, 0, w, h)
+            const px = ctx.getImageData(0, 0, w, h)
+            const d = px.data
+            for (let i = 0; i < d.length; i += 4) {
+              const r = d[i], g = d[i + 1], b = d[i + 2]
+              if (r > g + 18 && g > b + 6 && r > 55) {
+                const l = (r * 0.3 + g * 0.59 + b * 0.11) / 255
+                d[i] = 128 * (0.55 + 0.45 * l)
+                d[i + 1] = 76 * (0.55 + 0.45 * l)
+                d[i + 2] = 174 * (0.55 + 0.45 * l)
+              }
+            }
+            ctx.putImageData(px, 0, 0)
+            const nt = new THREE.CanvasTexture(cv)
+            nt.colorSpace = THREE.SRGBColorSpace
+            nt.flipY = mat.map.flipY
+            nt.wrapS = mat.map.wrapS
+            nt.wrapT = mat.map.wrapT
+            nt.minFilter = mat.map.minFilter
+            nt.magFilter = mat.map.magFilter
+            nt.anisotropy = 4
+            nt.needsUpdate = true
+            mat.map = nt
+          }
+        }
         mat.metalness = 0
         mat.roughness = 0.78
         mat.transparent = false
@@ -1114,6 +1147,13 @@ export function createDragon() {
         mat.thickness = 0
         mat.side = THREE.FrontSide
         if (mat.color) mat.color.setHex(0xffffff)
+        mat.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            '#include <map_fragment>\n          float tailOrange = smoothstep(0.02, 0.12, diffuseColor.r - diffuseColor.g) * smoothstep(0.0, 0.06, diffuseColor.g - diffuseColor.b);\n          vec3 tailPurple = vec3(0.50, 0.30, 0.68) * (0.55 + 0.45 * dot(diffuseColor.rgb, vec3(0.333)));\n          diffuseColor.rgb = mix(diffuseColor.rgb, tailPurple, tailOrange);'
+          )
+        }
+        mat.customProgramCacheKey = () => 'playerTailPurple'
         o.material = mat
       }
     })
