@@ -806,6 +806,7 @@ export function createDragon() {
 
   // 外供 GLB 没有骨骼，用“局部顶点蒙皮”让左右腿真正前后摆。
   let glbSkin = null
+  let externalModel = false
   let walkPhase = 0
   let walkBlend = 0
 
@@ -981,6 +982,19 @@ export function createDragon() {
     const landing = state.land
     const stride = state.phase
 
+    // 外供 GLB 是完整静态模型：只保留整体朝向和脚底位置，关闭程序化
+    // 身体侧摆、呼吸、尾巴/翅膀摆动，避免整只模型左右抖。
+    if (externalModel) {
+      bob.position.y = 0
+      bob.rotation.x = groundPitch
+      bob.rotation.z = groundRoll
+      body.rotation.set(0, 0, 0)
+      body.position.y = BODY_LIFT
+      blob.rotation.x = -Math.PI / 2 + groundPitch
+      blob.rotation.z = groundRoll
+      return
+    }
+
     // 身体前倾：模型朝 -Z，前倾是 rotation.x 取负
     const leanTarget = -(0.05 * m + 0.26 * sp) * (1 - air * 0.55) - 0.04 * air * (vy > 0 ? 1 : -0.4)
     state.lean += (leanTarget - state.lean) * Math.min(1, 9 * dt)
@@ -1108,6 +1122,7 @@ export function createDragon() {
     for (const leg of legs) {
       if (leg.hip.parent) leg.hip.parent.remove(leg.hip)
     }
+    externalModel = true
     body.add(visual)
     // 以包围盒最低点对齐脚底，兼容 Tripo 原点在模型中心。
     visual.updateMatrixWorld(true)
