@@ -814,7 +814,7 @@ export function createDragon() {
     const speed = opts.speed || 0
     walkPhase += dt * (moving ? 7.5 + speed * 1.7 : 1.5)
     walkBlend += ((moving ? 1 : 0) - walkBlend) * Math.min(1, 10 * dt)
-    const amp = 0.42 * walkBlend
+    const amp = 0.62 * walkBlend
     const { mesh, orig } = glbSkin
     const pos = mesh.geometry.attributes.position
     const arr = pos.array
@@ -834,13 +834,15 @@ export function createDragon() {
       // 只让真正靠外的左右腿摆动；中缝/尾根留一点权重。
       const sideMask = Math.min(1, Math.abs(x) / 0.105)
       const weight = Math.min(1, (hipY - y) / 0.16) * sideMask
-      const ang = Math.sin(walkPhase) * amp * weight * side
+      const swing = Math.sin(walkPhase) * side
+      const ang = swing * amp * weight
+      const lift = Math.max(0, swing) * 0.045 * weight
       const c = Math.cos(ang)
       const s = Math.sin(ang)
       const dy = y - hipY
       const dz = z - hipZ
       arr[i * 3] = x
-      arr[i * 3 + 1] = hipY + dy * c - dz * s
+      arr[i * 3 + 1] = hipY + dy * c - dz * s + lift
       arr[i * 3 + 2] = hipZ + dy * s + dz * c
     }
     pos.needsUpdate = true
