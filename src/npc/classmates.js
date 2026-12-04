@@ -57,7 +57,8 @@ export class Classmates {
       const cm = this.list.find((c) => c.character === id)
       if (cm) {
         if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
-        model.position.set(0, 0, cm.modelZ || 0)
+        cm.faceOffset = (id === 'bullA' || id === 'rooA') ? Math.PI : 0
+        model.position.set(0, 0, (cm.modelZ || 0) + (id === 'bullA' ? -0.30 : 0))
         model.rotation.set(0, 0, 0)
         model.visible = true
         cm.object = model
@@ -80,7 +81,7 @@ export class Classmates {
       g.position.set(ox + d.pos[0], oy + d.pos[1], oz + d.pos[2])
       g.visible = false
       this.scene.add(g)
-      const cm = { ...d, name: '', line: 'CM_1', lines: ['CM_1'], baseRotY: null, group: g, object: null, baseY: oy + d.pos[1], chair: null }
+      const cm = { ...d, name: '', line: 'CM_1', lines: ['CM_1'], baseRotY: null, faceOffset: 0, group: g, object: null, baseY: oy + d.pos[1], chair: null }
       cm.chair = this._chair()
       g.add(cm.chair)
       cm.desk = this._desk()
@@ -160,7 +161,8 @@ export class Classmates {
       const proto = this.roster.get(id)
       if (!proto) return
       cm.object = proto
-      proto.position.set(0, 0, cm.modelZ || 0)
+      cm.faceOffset = (id === 'bullA' || id === 'rooA') ? Math.PI : 0
+      proto.position.set(0, 0, (cm.modelZ || 0) + (id === 'bullA' ? -0.30 : 0))
       proto.rotation.set(0, 0, 0)
       proto.visible = true
       cm.group.add(proto)
@@ -711,24 +713,25 @@ export class Classmates {
     if (!cm.object) return
     // 只转人物本体，椅子和桌子保持不动
     if (typeof cm.baseRotY === 'number') {
-      cm.object.rotation.y = cm.baseRotY
+      cm.object.rotation.y = cm.baseRotY + (cm.faceOffset || 0)
       return
     }
     const dx = this.player.pos.x - cm.group.position.x
     const dz = this.player.pos.z - cm.group.position.z
-    cm.object.rotation.y = Math.atan2(dx, dz)
+    cm.object.rotation.y = Math.atan2(dx, dz) + (cm.faceOffset || 0)
   }
 
   _faceCamera(camera) {
     for (const cm of this.list) {
       if (!cm.object) continue
       if (typeof cm.baseRotY === 'number') {
-        cm.object.rotation.y = cm.baseRotY
+        cm.object.rotation.y = cm.baseRotY + (cm.faceOffset || 0)
         continue
       }
       // 立牌和 VRM 都转向镜头；坐着也能看清脸
       cm.object.rotation.y =
-        Math.atan2(camera.position.x - cm.group.position.x, camera.position.z - cm.group.position.z)
+        Math.atan2(camera.position.x - cm.group.position.x, camera.position.z - cm.group.position.z) +
+        (cm.faceOffset || 0)
     }
   }
 
