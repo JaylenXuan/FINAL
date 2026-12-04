@@ -568,9 +568,9 @@ export class Player {
         moveZ /= len
       }
       // 面朝移动方向，而不是面朝 A/D 的「转身轴」
-      const targetYaw = yaw
-      // 不做转身动画
-      this.yaw = targetYaw
+      const targetYaw = Math.atan2(-moveX, -moveZ)
+      const diff = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw))
+      this.yaw += THREE.MathUtils.clamp(diff, -TURN_SPEED * dt, TURN_SPEED * dt)
     }
     this.moving = inputLen > 0.01
 
