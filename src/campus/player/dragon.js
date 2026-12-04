@@ -803,6 +803,49 @@ export function createDragon() {
     prevVy: 0
   }
 
+  // 外供 GLB 没有骨骼，用“局部顶点蒙皮”让左右腿真正前后摆。
+  let glbSkin = null
+  let walkPhase = 0
+  let walkBlend = 0
+
+  function updateGlbSkin(dt, opts) {
+    if (!glbSkin) return
+    const moving = !!opts.moving
+    const speed = opts.speed || 0
+    walkPhase += dt * (moving ? 7.5 + speed * 1.7 : 1.5)
+    walkBlend += ((moving ? 1 : 0) - walkBlend) * Math.min(1, 10 * dt)
+    const amp = 0.42 * walkBlend
+    const { mesh, orig } = glbSkin
+    const pos = mesh.geometry.attributes.position
+    const arr = pos.array
+    const hipY = 0.235
+    const hipZ = 0.015
+    for (let i = 0; i < pos.count; i++) {
+      const x = orig[i * 3]
+      const y = orig[i * 3 + 1]
+      const z = orig[i * 3 + 2]
+      if (y >= hipY) {
+        arr[i * 3] = x
+        arr[i * 3 + 1] = y
+        arr[i * 3 + 2] = z
+        continue
+      }
+      const side = x < 0 ? -1 : 1
+      // 只让真正靠外的左右腿摆动；中缝/尾根留一点权重。
+      const sideMask = Math.min(1, Math.abs(x) / 0.105)
+      const weight = Math.min(1, (hipY - y) / 0.16) * sideMask
+      const ang = Math.sin(walkPhase) * amp * weight * side
+      const c = Math.cos(ang)
+      const s = Math.sin(ang)
+      const dy = y - hipY
+      const dz = z - hipZ
+      arr[i * 3] = x
+      arr[i * 3 + 1] = hipY + dy * c - dz * s
+      arr[i * 3 + 2] = hipZ + dy * s + dz * c
+    }
+    pos.needsUpdate = true
+  }
+
   function update(dt, opts = {}) {
     const moving = !!opts.moving
     const sprinting = !!opts.sprinting
@@ -922,6 +965,8 @@ export function createDragon() {
     const bs = Math.max(0.4, 1 - airHeight * 0.32)
     blob.scale.setScalar(bs)
     blob.material.opacity = Math.max(0.12, 0.85 - airHeight * 0.42)
+
+    updateGlbSkin(dt, opts)
   }
 
   // 手办比例 0.88：短粗腿 + 大脚掌，总高约 1.86m
@@ -938,8 +983,10 @@ export function createDragon() {
     // Tripo 模型正面默认朝 +Z；玩家局部前方是 -Z。
     visual.rotation.y = Math.PI
     visual.position.y = -BODY_LIFT
+    let skinMesh = null
     visual.traverse((o) => {
       if (!o.isMesh) return
+      if (!skinMesh) skinMesh = o
       o.castShadow = true
       o.receiveShadow = true
       const mat = o.material?.clone ? o.material.clone() : o.material
@@ -953,6 +1000,12 @@ export function createDragon() {
     for (const child of body.children.slice()) child.visible = false
     for (const leg of legs) leg.hip.visible = false
     body.add(visual)
+    if (skinMesh?.geometry?.attributes?.position) {
+      glbSkin = {
+        mesh: skinMesh,
+        orig: skinMesh.geometry.attributes.position.array.slice()
+      }
+    }
   }, undefined, (err) => {
     console.warn('[player] 外供恶魔龙模型加载失败，保留程序化模型', err)
   })
