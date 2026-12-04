@@ -551,21 +551,23 @@ export function buildCampusOSM(data, scene, options = {}) {
    * 要用未压平时的地形算，所以顺序必须是 init → 算高度 → addFlatSpot。
    */
   initTerrain()
+  const overrideWaterPolys = options.overrideWaterPolys || {}
   const waterPlanes = []
   for (const w of view.water || []) {
-    if (Math.abs(signedArea(w.polygon)) < 60) continue
-    const [wcx, wcz] = centroid(w.polygon)
+    const rawPoly = (w.id && overrideWaterPolys[w.id]) || w.polygon
+    const poly = rawPoly.map((p) => [p[0], p[1]])
+    if (Math.abs(signedArea(poly)) < 60) continue
+    const [wcx, wcz] = centroid(poly)
     let rMax = 0
-    for (const [px, pz] of w.polygon) rMax = Math.max(rMax, Math.hypot(px - wcx, pz - wcz))
-    waterPlanes.push({ id: w.id || '', poly: w.polygon, cx: wcx, cz: wcz, r: rMax, level: heightAt(wcx, wcz) })
+    for (const [px, pz] of poly) rMax = Math.max(rMax, Math.hypot(px - wcx, pz - wcz))
+    waterPlanes.push({ id: w.id || '', poly, cx: wcx, cz: wcz, r: rMax, level: heightAt(wcx, wcz) })
   }
-  // 水池：中小型狭长镜面池（如 95m 长的 w732726579）改用多边形精确压平 addFlatPoly，
-  // 确保池内 100% 露出水面不被斜坡绿草活埋，同时边界外 10m 平滑过渡不挖塌百万大道；大水库保留圆盘平滑缓冲。
+  // 水池：中小型狭长镜面池（如扩容后的 w732726579）改用多边形精确压平 addFlatPoly，
+  // 配合 16m 地形网格 + 17m 水平扩展内核，数学保证任何地形三角面都不会在东北尖角刺出水面；大水库保留圆盘平滑缓冲。
   for (const w of waterPlanes) {
-    // w732726579 狭长 95m，外接半径约 61.8m，必须显式走 addFlatPoly 避免东北半段被斜坡绿草活埋
     const isMirrorPool = w.id === 'w732726579' || w.r < 90
     w.surface = w.level - (isMirrorPool ? 0.14 : 0.32)
-    if (isMirrorPool) addFlatPoly(w.poly, 12, w.surface - 0.45)
+    if (isMirrorPool) addFlatPoly(w.poly, 22, w.surface - 0.55, w.id === 'w732726579' ? 17 : 8)
     else addFlatSpot(w.cx, w.cz, w.r + 26, w.surface - 0.05)
   }
   // 运动场要平：跑道建在坡上会变成滑梯
@@ -597,9 +599,9 @@ export function buildCampusOSM(data, scene, options = {}) {
   // 草地用细网格 + 顶点色做低频色差：一张贴图铺满 1.6km 一定会看出重复，
   // 叠一层 100m 级的明暗起伏，「整片塑料草皮」的感觉就没了
   // 地形网格：4km 见方要盖住远景，但校区里又要有 20–30m 的精度，
-  // 折中 128×72 格（32m 一格）；再密三角面就顶到红线了，树那边会一起降数量
-  const LAWN_SEG = 128
-  const LAWN_SEG_Z = 72
+  // 地形网格：加密至 256×144 格（约 16m 一格，仍为单次 draw call），彻底杜绝水池斜角被大三角面斜切盖住
+  const LAWN_SEG = 256
+  const LAWN_SEG_Z = 144
   const lawnGeo = new THREE.PlaneGeometry(spanX * 2.4, spanZ * 2.4, LAWN_SEG, LAWN_SEG_Z)
   {
     const lp = lawnGeo.attributes.position

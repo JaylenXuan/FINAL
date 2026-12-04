@@ -34,6 +34,7 @@ export function buildOutdoorCore(scene, world, { heightAt, demoSafe = false, opt
   world.stepPads = world.stepPads || []
   world.interactables = world.interactables || []
   world.zones.outdoor.extraColliders = world.zones.outdoor.extraColliders || []
+  world.zones.outdoor.polyColliders = world.zones.outdoor.polyColliders || []
 
   const waterPoly = world.mirrorPoolMeta?.poly || null
   const waterSurface = world.mirrorPoolMeta?.surface ?? null
@@ -46,6 +47,7 @@ export function buildOutdoorCore(scene, world, { heightAt, demoSafe = false, opt
     if (typeof res.update === 'function') updaters.push(res.update)
     for (const pad of res.stepPads || []) world.stepPads.push(pad)
     for (const col of res.colliders || []) world.zones.outdoor.extraColliders.push(col)
+    for (const pcol of res.polyColliders || []) world.zones.outdoor.polyColliders.push(pcol)
     for (const it of res.interactables || []) world.interactables.push(it)
     for (const a of res.anchors || []) {
       world.anchors.set(a.id, a)

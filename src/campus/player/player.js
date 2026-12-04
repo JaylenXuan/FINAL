@@ -105,8 +105,7 @@ function zoneFree(zone, p) {
       if (p.x < b.minX - RADIUS || p.x > b.maxX + RADIUS || p.z < b.minZ - RADIUS || p.z > b.maxZ + RADIUS) continue
       if (pointInPoly(p.x, p.z, item.poly)) return false
     }
-  }
-  if (zone.colliders) {
+  } else if (zone.colliders) {
     for (const b of zone.colliders) if (boxOverlaps(p, b)) return false
   }
   if (zone.extraColliders) {
@@ -124,8 +123,7 @@ function collisionCount(zone, p) {
       if (p.x < b.minX - RADIUS || p.x > b.maxX + RADIUS || p.z < b.minZ - RADIUS || p.z > b.maxZ + RADIUS) continue
       if (pointInPoly(p.x, p.z, item.poly)) n++
     }
-  }
-  if (zone.colliders) {
+  } else if (zone.colliders) {
     for (const b of zone.colliders) if (boxOverlaps(p, b)) n++
   }
   if (zone.extraColliders) {

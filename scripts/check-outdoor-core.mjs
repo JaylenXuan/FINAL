@@ -114,12 +114,16 @@ for (const b of osm.buildings || []) {
 }
 for (const w of osm.water || []) {
   if (!Array.isArray(w.polygon) || w.polygon.length < 3) continue
+  const poly =
+    L.MIRROR_POOL?.osmId && w.id === L.MIRROR_POOL.osmId && Array.isArray(L.MIRROR_POOL.expandedPoly)
+      ? L.MIRROR_POOL.expandedPoly.map((p) => [p[0], p[1]])
+      : w.polygon
   obstacles.push({
     kind: 'water',
     name: w.name || w.id,
     id: w.id,
-    poly: w.polygon,
-    bbox: bboxOf(w.polygon)
+    poly,
+    bbox: bboxOf(poly)
   })
 }
 
@@ -153,6 +157,7 @@ add('国旗走廊主段终点', L.FLAG_CORRIDOR.seg1.end.x, L.FLAG_CORRIDOR.seg1
 add('国旗走廊折段起点', L.FLAG_CORRIDOR.seg2.start.x, L.FLAG_CORRIDOR.seg2.start.z)
 add('国旗走廊折段终点', L.FLAG_CORRIDOR.seg2.end.x, L.FLAG_CORRIDOR.seg2.end.z)
 for (const pq of L.PLAQUES) add(`木牌 ${pq.id}`, pq.x, pq.z)
+for (const bk of L.BIKE_SPOTS || []) add(`单车点 ${bk.id}`, bk.x, bk.z)
 
 // —— 百万大道：轴网换算 ——
 const A = L.AVENUE
@@ -268,13 +273,113 @@ for (let lz = -half; lz <= AVE_C.plazaZ1 + 1e-6; lz += 2) {
   }
 }
 
+// —— 扩容镜面水池 expandedPoly 与 1.13m 压顶石采样校验（不得侵入图书馆 1.018× 勒脚）——
+const poolHits = []
+let poolSamples = 0
+let minPoolLibClear = Infinity
+const expandedPoly = L.MIRROR_POOL?.expandedPoly
+const libObs = obstacles.find((o) => o.kind === 'building' && o.id === 'w544063811')
+if (Array.isArray(expandedPoly) && expandedPoly.length >= 3 && libObs) {
+  const COPING_OFFSET = 1.13
+  const ring = expandedPoly.map((p) => [p[0], p[1]])
+  let signedArea = 0
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    signedArea += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]
+  }
+  const areaSign = signedArea < 0 ? 1 : -1
+
+  const checkPoolPt = (label, px, pz) => {
+    poolSamples++
+    const d = polygonClearance(px, pz, libObs.poly)
+    if (d < minPoolLibClear) minPoolLibClear = d
+    if (d <= 0) {
+      poolHits.push({
+        label,
+        x: +px.toFixed(2),
+        z: +pz.toFixed(2),
+        kind: libObs.kind,
+        name: libObs.name
+      })
+    }
+  }
+
+  const edges = ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length]
+    const dx = b[0] - a[0]
+    const dz = b[1] - a[1]
+    const len = Math.hypot(dx, dz)
+    let nx = (-areaSign * dz) / len
+    let nz = (areaSign * dx) / len
+    if (pointInPolygon((a[0] + b[0]) * 0.5 + nx * 0.18, (a[1] + b[1]) * 0.5 + nz * 0.18, ring)) {
+      nx = -nx
+      nz = -nz
+    }
+    return { a, b, dx, dz, len, nx, nz }
+  })
+
+  // 逐边每 1m 采样水岸本体与 1.13m 压顶石外缘
+  edges.forEach((e, idx) => {
+    const n = Math.max(1, Math.ceil(e.len))
+    for (let k = 0; k <= n; k++) {
+      const t = k / n
+      const bx = e.a[0] + e.dx * t
+      const bz = e.a[1] + e.dz * t
+      checkPoolPt(`扩容水池边#${idx} 水岸`, bx, bz)
+      checkPoolPt(`扩容水池边#${idx} 1.13m压顶`, bx + e.nx * COPING_OFFSET, bz + e.nz * COPING_OFFSET)
+    }
+  })
+
+  // 逐角检查 1.13m 斜接/倒角外扩顶点
+  const MITER_LIMIT = 1.65
+  for (let i = 0; i < edges.length; i++) {
+    const prev = edges[(i - 1 + edges.length) % edges.length]
+    const curr = edges[i]
+    const v = curr.a
+    const bx = prev.nx + curr.nx
+    const bz = prev.nz + curr.nz
+    const blen = Math.hypot(bx, bz)
+    const denom = 1 + prev.nx * curr.nx + prev.nz * curr.nz
+    const ux = blen > 1e-4 ? bx / blen : curr.nx
+    const uz = blen > 1e-4 ? bz / blen : curr.nz
+    const miterScale = denom > 1e-3 ? Math.hypot(bx / denom, bz / denom) : 10
+    const isConvex = !pointInPolygon(v[0] + ux * 0.2, v[1] + uz * 0.2, ring)
+    if ((!isConvex || miterScale <= MITER_LIMIT) && denom > 1e-3) {
+      checkPoolPt(`扩容水池角#${i} 1.13m压顶`, v[0] + (bx / denom) * COPING_OFFSET, v[1] + (bz / denom) * COPING_OFFSET)
+    } else {
+      const cutDist = MITER_LIMIT * COPING_OFFSET
+      const d0x = prev.dx / prev.len
+      const d0z = prev.dz / prev.len
+      const d1x = curr.dx / curr.len
+      const d1z = curr.dz / curr.len
+      const den0 = d0x * ux + d0z * uz
+      const den1 = d1x * ux + d1z * uz
+      const t0 = Math.abs(den0) > 1e-4 ? (cutDist - (prev.nx * COPING_OFFSET * ux + prev.nz * COPING_OFFSET * uz)) / den0 : 0
+      const t1 = Math.abs(den1) > 1e-4 ? (cutDist - (curr.nx * COPING_OFFSET * ux + curr.nz * COPING_OFFSET * uz)) / den1 : 0
+      checkPoolPt(`扩容水池角#${i}a 1.13m切角`, v[0] + prev.nx * COPING_OFFSET + d0x * t0, v[1] + prev.nz * COPING_OFFSET + d0z * t0)
+      checkPoolPt(`扩容水池角#${i}b 1.13m切角`, v[0] + curr.nx * COPING_OFFSET + d1x * t1, v[1] + curr.nz * COPING_OFFSET + d1z * t1)
+    }
+  }
+
+  // 校验水中白色双峰雕塑位于 expandedPoly 内部
+  const sc = L.MIRROR_POOL?.sculpture
+  if (sc && !pointInPolygon(sc.x, sc.z, ring)) {
+    poolHits.push({
+      label: '水中双峰雕塑不在 expandedPoly 内',
+      x: +sc.x.toFixed(2),
+      z: +sc.z.toFixed(2),
+      kind: 'water',
+      name: L.MIRROR_POOL.osmId
+    })
+  }
+}
+
 /* ------------------------------------------------------------------ *
  * 输出
  * ------------------------------------------------------------------ */
 console.log(`OSM 障碍物：建筑 ${obstacles.filter((o) => o.kind === 'building').length} 栋（1.018× 勒脚）、水体 ${obstacles.filter((o) => o.kind === 'water').length} 处`)
-console.log(`地标点 ${points.length} 个 + 铺装区采样 ${samples} 点`)
+console.log(`地标点 ${points.length} 个（含 ${(L.BIKE_SPOTS || []).length} 处单车点）+ 铺装区采样 ${samples} 点 + 扩容水池/压顶石采样 ${poolSamples} 点`)
 
-const all = conflicts.concat(gridHits)
+const all = conflicts.concat(gridHits, poolHits)
 if (all.length) {
   console.error(`\n✗ 发现 ${all.length} 处几何冲突：`)
   for (const c of all.slice(0, 40)) {
@@ -285,6 +390,7 @@ if (all.length) {
 }
 
 console.log(
-  `最近净距：${minClear.label} 距 [${minClear.name}] ${minClear.dist.toFixed(2)}m`
+  `最近净距：${minClear.label} 距 [${minClear.name}] ${minClear.dist.toFixed(2)}m` +
+    (Number.isFinite(minPoolLibClear) ? `；扩容水池/1.13m压顶距图书馆 1.018× 勒脚 ${minPoolLibClear.toFixed(2)}m` : '')
 )
 console.log('✓ outdoor-core 几何空间校验全部通过')

@@ -33,6 +33,12 @@ import { createMinimap } from './ui/minimap.js'
 import { Classmates } from './npc/classmates.js'
 import { CampusCharacters } from './npc/campus-characters.js'
 import { createCheckinSystem } from './systems/checkin.js'
+import { createBicycleSystem } from './systems/bicycle.js'
+import { createRadioSystem } from './systems/radio.js'
+import { createGtaJuice } from './systems/gta-juice.js'
+import { createAmbienceSystem } from './systems/ambience.js'
+import { createPostcardSystem } from './systems/postcard.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 const SKY = 0xd8ddd8 // 雾色，贴近天空地平线的暖灰
 
@@ -270,11 +276,14 @@ async function main() {
             hideAnchorSigns: ['a_library']
           }
         : {
-            // outdoor-core v2：清除核心区（百万大道/图书馆台阶/国旗走廊水池广场/TB前坪）OSM 随机树，关掉凹楼越界室内梁与乱拉连桥，并移交 95m 镜面水池给 mirror-pool.js
+            // outdoor-core v2：清除核心区（百万大道/图书馆台阶/国旗走廊水池广场/TB前坪）OSM 随机树，关掉凹楼越界室内梁与乱拉连桥，并移交扩容镜面水池给 mirror-pool.js
             excludeTreePolys: outdoorLayout.LANDMARKS.OSM_CLEANUP.excludeTreePolys,
             hideAnchorSigns: outdoorLayout.LANDMARKS.OSM_CLEANUP.hideAnchorSigns,
             skipAutoEntranceIds: outdoorLayout.LANDMARKS.OSM_CLEANUP.skipAutoEntranceIds,
             skipWaterIds: [outdoorLayout.LANDMARKS.MIRROR_POOL.osmId],
+            overrideWaterPolys: {
+              [outdoorLayout.LANDMARKS.MIRROR_POOL.osmId]: outdoorLayout.LANDMARKS.MIRROR_POOL.expandedPoly
+            },
             disableOsmInteriors: true,
             disableAutoBridges: true
           }
@@ -711,6 +720,32 @@ async function main() {
     teacher.position.set(hx, hy, hz - 2.8)
     scene.add(teacher)
     world.teacher = teacher
+
+    // 给 Partner 预留的 teacher.glb 无报错热替换口（修改 public/models/partner-models.json 即可秒换）
+    fetch('/models/partner-models.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((manifest) => {
+        if (!manifest?.teacher) return
+        new GLTFLoader().load(manifest.teacher, (gltf) => {
+          const model = gltf.scene
+          const box = new THREE.Box3().setFromObject(model)
+          const size = box.getSize(new THREE.Vector3())
+          const scale = size.y > 0.01 ? 1.78 / size.y : 1
+          model.scale.setScalar(scale)
+          const box2 = new THREE.Box3().setFromObject(model)
+          model.position.set(0, -box2.min.y, 0)
+          model.traverse((o) => {
+            if (!o.isMesh) return
+            o.castShadow = true
+            o.receiveShadow = true
+            const mat = o.material
+            if (mat?.map) mat.map.colorSpace = THREE.SRGBColorSpace
+          })
+          teacher.clear()
+          teacher.add(model)
+        })
+      })
+      .catch(() => {})
   }
 
   /* ---------- 教学楼B：一个主入口 + 一条长走廊 + 8 间教室门 ---------- */
@@ -1484,6 +1519,9 @@ async function main() {
 
   let lastAnchorId = classEntrance?.id || (useCampus ? world.anchorList[0].id : 'a_classroom')
   let escape = null
+  let bicycle = null
+  let radio = null
+  let gtaJuice = null
   let prevSprinting = false
   let prevOverheated = false
   let trailAcc = 0
@@ -1511,6 +1549,7 @@ async function main() {
   function goTo(anchorId, withFade = true) {
     let a = world.anchors.get(anchorId)
     if (!a) return
+    bicycle?.dismount?.(true)
     player.teleport(anchorId)
     // 传送点如果正好落在墙里/树里，先在附近找最近的可站点；
     // 还找不到就回退到出生门口，绝不把玩家塞进墙缝。
@@ -1561,6 +1600,12 @@ async function main() {
     dx /= len
     dz /= len
     chaser.holdAt(door.x + dx * 2, door.z + dz * 2, player.pos.x, player.pos.z)
+    gtaJuice?.holdGuardAt?.(
+      door.x + dx * 2.6 - dz * 1.5,
+      door.z + dz * 2.6 + dx * 1.5,
+      player.pos.x,
+      player.pos.z
+    )
     ui.subtitle(lines.PHONE_ESCAPED, 1.6)
     audio.alarm()
     escape = { t: 0.5, anchorId: it.anchorId }
@@ -1570,6 +1615,7 @@ async function main() {
   function tryInteract() {
     const it = findInteractable()
     if (!it) return false
+    if (bicycle?.isRiding?.()) bicycle.dismount(true)
     if (state.is(S.PLAY) && bits.getPhase('phone_walk') === 'chase' && player.zone === 'outdoor') {
       startDoorEscape(it)
       return true
@@ -1664,6 +1710,7 @@ async function main() {
   /* ---------- 死亡 → 选点 → 醒来 ---------- */
   bus.on('death', (payload) => {
     if (!state.is(S.PLAY)) return
+    bicycle?.dismount?.(true)
     bits.stars = 0
     bits.questionOpen = false
     ui.showQuestion(false)
@@ -1673,11 +1720,18 @@ async function main() {
       payload?.reason === 'class'
         ? lines.WRONG_TITLE?.en || 'WRONG'
         : lines.CAUGHT_TITLE?.en || 'CAUGHT'
-    minimap.setMode('select')
-    director.play('caught', {
-      title,
-      sub: payload?.reason === 'class' ? '' : 'RECORDED'
-    })
+    const enterRespawnMap = () => {
+      minimap.setMode('select')
+      director.play('caught', {
+        title,
+        sub: payload?.reason === 'class' ? '' : 'RECORDED'
+      })
+    }
+    if (payload?.reason !== 'class' && gtaJuice?.triggerBusted) {
+      gtaJuice.triggerBusted(enterRespawnMap)
+    } else {
+      enterRespawnMap()
+    }
   })
 
   bus.on('director:done', ({ name }) => {
@@ -1694,6 +1748,7 @@ async function main() {
         applyZoneFx(anchor.zone)
         ui.setZone(anchor.label)
         chaser.despawn()
+        gtaJuice?.despawnGuard?.()
         director.play('wake_up_map')
       })
       return
@@ -1784,7 +1839,51 @@ async function main() {
   // R 复位回「当前世界的出生点」：旧切片是广场，校园是校园中心
   const resetAnchorId = classEntrance?.id || (useCampus ? world.anchorList[0].id : 'a_plaza')
 
-  // 4 处室外核心地标「按 E 打卡拍照」轻交互（不抢门/同学 E 键，按需渲染抓取实时 WebGL 拍立得快照）
+  // 辅助：拍照模式一键隐藏/恢复常规 HUD，截出纯净游戏画面
+  const hudRootEl = document.getElementById('hud')
+  const minimapWrapEl = document.querySelector('.minimap-wrap, #minimap-wrap, #minimap')
+  const setHudHidden = (hidden) => {
+    const v = hidden ? 'none' : ''
+    if (hudRootEl) hudRootEl.style.display = v
+    if (minimapWrapEl) minimapWrapEl.style.display = v
+    if (hidden && document.pointerLockElement) {
+      try {
+        document.exitPointerLock()
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  // GTA 电台（默认关闭 Radio OFF，上车不自动开启，由玩家按 M 手动点按/长按轮盘切台）
+  radio = !legacyOutdoor && useCampus ? createRadioSystem({ audio, ui }) : null
+
+  // 校园环境氛围音（室外微风与远处龙岗夏日蝉鸣 / 室内安静空气感，电台开启或慢镜拍照自动退让）
+  const ambience = !legacyOutdoor && useCampus ? createAmbienceSystem({ audio }) : null
+
+  // CUHKSZ 2026 毕业明信片合集（四景拍满自动弹出，也可在 2×2 纪念墙内随时合成导出高清 PNG）
+  const postcard = !legacyOutdoor && useCampus ? createPostcardSystem({ audio, setHudHidden }) : null
+
+  // 校园紫金共享单车（3 辆停放点：靠近按 E 上车，骑行中按 Q 下车，按 B 车铃）
+  bicycle =
+    !legacyOutdoor && useCampus
+      ? createBicycleSystem({
+          scene,
+          world,
+          player,
+          input,
+          audio,
+          ui,
+          spots: outdoorLayout.LANDMARKS.BIKE_SPOTS,
+          heightAt,
+          onViolation: (reason, addStars = 1) => gtaJuice?.notifyViolation?.(reason, addStars),
+          onDismount: () => {
+            if (radio?.getCurrent?.()?.id !== 'off') radio?.selectStation?.('off')
+          }
+        })
+      : null
+
+  // 4 处室外核心地标「按 E 定格拍照」+ 任意位置按 P 自由拍 + G 键 2×2 打卡纪念墙
   const checkin =
     !legacyOutdoor && useCampus
       ? createCheckinSystem({
@@ -1792,19 +1891,91 @@ async function main() {
           player,
           ui,
           audio,
+          camera,
+          rig,
+          scene,
+          renderer,
+          heightAt,
+          setHudHidden,
           captureFrame: () => {
             renderer.render(scene, camera)
-            return renderer.domElement.toDataURL('image/jpeg', 0.72)
+            return renderer.domElement.toDataURL('image/jpeg', 0.88)
+          },
+          onAllComplete: (photos) => {
+            postcard?.open?.(photos, {
+              title: 'CUHKSZ 2026 毕业明信片合集',
+              subtitle: '四景齐备 / 香港中文大学（深圳）校园紫金典藏'
+            })
+          },
+          onOpenPostcard: (photos) => {
+            postcard?.open?.(photos)
           },
           hasBlockingPrompt: () =>
             !state.is(S.PLAY) ||
             bits.questionOpen ||
             !!escape ||
-            !!(characters.promptText() || classmates.promptText() || findInteractable())
+            !!bicycle?.isRiding?.() ||
+            !!(characters.promptText() || classmates.promptText() || findInteractable() || bicycle?.promptText?.())
         })
       : null
 
+  // GTA 演出与多级通缉增强（BUSTED 慢镜定格 / 街区水牌 / 1-3★ 升级与保安包抄 / 黄金任务光柱；无 MISSION PASSED 横幅）
+  gtaJuice =
+    !legacyOutdoor && useCampus
+      ? createGtaJuice({
+          scene,
+          world,
+          player,
+          chaser,
+          bits,
+          ui,
+          audio,
+          minimap,
+          camera,
+          rig,
+          layout: outdoorLayout,
+          heightAt,
+          bicycle,
+          checkin
+        })
+      : null
+
+  // 给手机 UI 绑定实时子系统钩子（供升级版 GTA 校园手机直接联动电台 / 拍照 / 光柱导航 / 单车 / 传送）
+  phoneUI.bindSystems?.({
+    radio,
+    checkin,
+    gtaJuice,
+    bicycle,
+    bits,
+    player,
+    world,
+    layout: outdoorLayout,
+    goTo,
+    resetAnchorId,
+    audio
+  })
+
+  // M 键长按/点按直接交给电台轮盘（避免污染普通游戏输入）
+  window.addEventListener('keydown', (e) => {
+    if (
+      e.code === 'KeyM' &&
+      !e.repeat &&
+      state.is(S.PLAY) &&
+      !bits.questionOpen &&
+      !checkin?.isPhotoModeActive?.() &&
+      !postcard?.isOpen?.()
+    ) {
+      radio?.handleKeyDown?.('KeyM')
+    }
+  })
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyM') radio?.handleKeyUp?.('KeyM')
+  })
+
   function readKeys() {
+    // 原神风拍照定格态 / 纪念墙 / 毕业明信片打开时冻结所有常规游戏热键
+    if (checkin?.isPhotoModeActive?.() || checkin?.isGalleryOpen?.() || postcard?.isOpen?.()) return
+
     if (state.is(S.PLAY)) {
       // 答题面板开着的时候，1-3 属于选项，不是传送
       if (bits.questionOpen) return
@@ -1814,11 +1985,25 @@ async function main() {
         audio.select()
       }
       if (input.once('KeyE')) {
-        if (!characters.tryTalk() && !classmates.tryTalk() && !tryInteract()) checkin?.tryTrigger()
+        if (
+          !characters.tryTalk() &&
+          !classmates.tryTalk() &&
+          !tryInteract() &&
+          !bicycle?.tryMount?.()
+        ) {
+          checkin?.tryTrigger()
+        }
       }
+      if (input.once('KeyQ') && bicycle?.isRiding?.()) bicycle.dismount()
+      if (input.once('KeyB') && bicycle?.isRiding?.()) bicycle.ringBell()
+      if (input.once('KeyP') && !escape && player.zone === 'outdoor') checkin?.openFreePhoto?.()
+      if (input.once('KeyG') && !escape) checkin?.toggleGallery?.()
       if (input.once('KeyF')) bits.force(player.zone === classroomZone ? 'class_sleep' : 'phone_walk')
       if (input.once('KeyR')) {
+        bicycle?.dismount?.(true)
+        bicycle?.reset?.()
         bits.reset({ keepStars: false })
+        gtaJuice?.reset?.()
         checkin?.reset()
         goTo(resetAnchorId)
       }
@@ -1843,22 +2028,38 @@ async function main() {
 
   const loop = createLoop({
     step(dt) {
-      state.update(dt)
-      readKeys()
+      const photoFrozen = Boolean(
+        checkin?.isPhotoModeActive?.() || checkin?.isGalleryOpen?.() || postcard?.isOpen?.()
+      )
+      const bustedSlow = gtaJuice?.isBustedActive?.() ? 0.18 : 1.0
+      const simDt = photoFrozen ? 0 : dt * bustedSlow
+
+      if (!photoFrozen) {
+        state.update(simDt)
+        readKeys()
+      }
 
       // 进门 0.5 秒演出：冻结输入、校长停在门口，然后传送进定制教室
-      if (escape) {
-        escape.t -= dt
+      if (!photoFrozen && escape) {
+        escape.t -= simDt
         if (escape.t <= 0) {
           const anchorId = escape.anchorId
           escape = null
           input.enabled = true
           goTo(anchorId)
           bits.finishEscape()
+          gtaJuice?.despawnGuard?.()
         }
-      } else if (state.is(S.PLAY)) {
+      } else if (!photoFrozen && state.is(S.PLAY)) {
         // 答题面板开着时冻结角色，别在题目后面盲走
-        if (!bits.questionOpen) player.update(dt, input, rig.camYaw)
+        if (!bits.questionOpen) {
+          if (bicycle?.isRiding?.()) {
+            bicycle.update(simDt, rig.camYaw)
+          } else {
+            player.update(simDt, input, rig.camYaw)
+            bicycle?.update?.(simDt, rig.camYaw)
+          }
+        }
         // 旧版南翼支持走路进出走廊自动切 zone；v2 独立走廊通过 E 进出，无需室外矩形判定
         if (legacyOutdoor && (player.zone === 'outdoor' || player.zone === 'corridor')) {
           const inCorridor =
@@ -1869,40 +2070,67 @@ async function main() {
           if (player.zone === 'outdoor' && inCorridor) enterZoneByWalk('corridor', '教学楼B 走廊')
           else if (player.zone === 'corridor' && !inCorridor) enterZoneByWalk('outdoor', '教学楼B 门口')
         }
-        player.group.visible = !world.firstPersonZones.has(player.zone)
+        player.group.visible = !world.firstPersonZones.has(player.zone) && !checkin?.isPlayerHidden?.()
         handlePlayerEvents()
-        spawnSprintTrail(dt)
-        bits.update(dt)
-        chaser.update(dt, player.pos, player.zone)
-      } else if (state.is(S.WAKEUP)) {
+        spawnSprintTrail(simDt)
+        bits.update(simDt)
+        chaser.update(simDt, player.pos, player.zone, {
+          peers: gtaJuice?.getActivePeers?.() || [],
+          targetVel: player.vel,
+          onBike: Boolean(bicycle?.isRiding?.())
+        })
+      } else if (!photoFrozen && state.is(S.WAKEUP)) {
         // 醒来过程中允许小幅挪动，但不出手指令
-        bits.update(dt)
+        bits.update(simDt)
       }
 
-      classmates.update(dt, camera)
-      characters.update(dt, camera)
+      if (!photoFrozen) {
+        classmates.update(simDt, camera)
+        characters.update(simDt, camera)
+        gtaJuice?.update?.(dt, {
+          simDt,
+          canChase: state.is(S.PLAY) && !escape && !bits.questionOpen
+        })
+      }
+      radio?.update?.(dt)
+      ambience?.update?.(dt, {
+        zone: player.zone,
+        radioActive: Boolean(radio?.getCurrent?.() && radio.getCurrent().id !== 'off'),
+        paused: photoFrozen || Boolean(gtaJuice?.isBustedActive?.()),
+        speed: bicycle?.isRiding?.() ? (bicycle.getSpeed?.() || 0) : (player.speed || 0)
+      })
       ui.setSprint(player)
-      // 靠近 3D 角色 / 同学优先提示聊天，其次才是门 / 出入口
-      if (state.is(S.PLAY) && !bits.questionOpen && !escape) {
+      // 靠近 3D 角色 / 同学优先提示聊天，其次是门，再次是校园单车
+      if (!photoFrozen && state.is(S.PLAY) && !bits.questionOpen && !escape) {
         const talk = characters.promptText() || classmates.promptText()
         const near = findInteractable()
-        ui.setPrompt(talk || (near ? near.label : ''))
+        const bikePrompt = bicycle?.promptText?.() || ''
+        ui.setPrompt(talk || (near ? near.label : '') || bikePrompt)
       } else {
         ui.setPrompt('')
       }
       checkin?.update(dt)
-      director.update(dt)
-      ui.update(dt)
+      if (!photoFrozen) {
+        director.update(dt)
+        ui.update(dt)
+      }
       input.endFrame()
     },
     render(alpha, realDt) {
-      player.sync(alpha)
+      const photoActive = Boolean(checkin?.isPhotoModeActive?.())
+      if (!photoActive) player.sync(alpha)
+      else player.group.visible = !world.firstPersonZones.has(player.zone) && !checkin?.isPlayerHidden?.()
       const md = input.consumeMouse()
-      if (md.dx || md.dy) rig.addOrbit(md.dx, md.dy)
-      // 冲刺收 FOV，镜头有「往前顶」的速度感
-      rig.fovBoost = player.sprinting ? 7.5 : 0
-      rig.update(realDt, player.pos, player.yaw)
-      dust.update(realDt)
+      if (photoActive) {
+        checkin.updatePhotoCamera?.(realDt, md)
+      } else {
+        if (md.dx || md.dy) rig.addOrbit(md.dx, md.dy)
+        // 冲刺或骑单车加速时动态拉宽 FOV，增强 GTA 速度感
+        const bikeFov = bicycle?.getFovBoost?.() || 0
+        rig.fovBoost = Math.max(player.sprinting ? 7.5 : 0, bikeFov)
+        rig.update(realDt, player.pos, player.yaw)
+      }
+      dust.update(photoActive ? 0 : realDt)
       minimap.update(player, camera)
       // 阴影窗跟随：玩家每走 3m 平移一次窗口，保持近景 texel 密度
       if (player.pos.distanceToSquared(shadowAnchor) > 9) {
@@ -2037,6 +2265,12 @@ async function main() {
     minimap,
     classmates,
     characters,
+    checkin,
+    bicycle,
+    radio,
+    ambience,
+    postcard,
+    gtaJuice,
     bus
   }
 

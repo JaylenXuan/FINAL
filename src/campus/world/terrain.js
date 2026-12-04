@@ -16,6 +16,7 @@ let flatPolys = []
 
 export function initTerrain() {
   active = true
+  grid = null
   flats = []
   flatPolys = []
 }
@@ -25,8 +26,8 @@ export function addFlatSpot(x, z, r, h) {
   flats.push({ x, z, r, h })
 }
 
-/** 把任意多边形内部 100% 压平到 h，边界外 pad 米内 smoothstep 平滑回落到自然地形 */
-export function addFlatPoly(poly, pad, h) {
+/** 把任意多边形内部（及外扩 innerPad 米内）100% 压平到 h，再向外 pad 米内 smoothstep 平滑回落到自然地形 */
+export function addFlatPoly(poly, pad, h, innerPad = 0) {
   if (!poly || poly.length < 3) return
   let minX = Infinity
   let maxX = -Infinity
@@ -38,7 +39,7 @@ export function addFlatPoly(poly, pad, h) {
     if (pz < minZ) minZ = pz
     if (pz > maxZ) maxZ = pz
   }
-  flatPolys.push({ poly, pad: Math.max(0.5, pad), h, minX, maxX, minZ, maxZ })
+  flatPolys.push({ poly, pad: Math.max(0.5, pad), innerPad: Math.max(0, innerPad), h, minX, maxX, minZ, maxZ })
 }
 
 function pointInFlatPoly(x, z, poly) {
@@ -146,14 +147,19 @@ export function heightAt(x, z) {
   }
   for (let i = 0; i < flatPolys.length; i++) {
     const f = flatPolys[i]
-    if (x < f.minX - f.pad || x > f.maxX + f.pad || z < f.minZ - f.pad || z > f.maxZ + f.pad) continue
+    const reach = f.innerPad + f.pad
+    if (x < f.minX - reach || x > f.maxX + reach || z < f.minZ - reach || z > f.maxZ + reach) continue
     if (pointInFlatPoly(x, z, f.poly)) {
       h = f.h
       continue
     }
     const d = distToPolyEdges(x, z, f.poly)
-    if (d >= f.pad) continue
-    const t = d / f.pad
+    if (d <= f.innerPad) {
+      h = f.h
+      continue
+    }
+    if (d >= reach) continue
+    const t = (d - f.innerPad) / f.pad
     const k = t * t * (3 - 2 * t)
     h = f.h * (1 - k) + h * k
   }

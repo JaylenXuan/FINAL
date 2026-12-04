@@ -6,9 +6,14 @@ import { heightAt, terrainActive } from '../campus/world/terrain.js'
 export const CHASER_SPEED = 3.6
 export const CHASE_TIMEOUT = 12
 
+const CHASER_RADIUS = 0.36
+const MIN_PEER_SEP = 1.9
+const CAPTURE_DIST_FOOT = 1.25
+const CAPTURE_DIST_BIKE = 1.58
+
 const TYPES = {
-  principal: { color: 0x3a3f46, speed: CHASER_SPEED, height: 1.78 },
-  guard: { color: 0x2f3b47, speed: CHASER_SPEED, height: 1.75 }
+  principal: { color: 0x3a3f46, tint: 0xffffff, scale: 1.0, speed: CHASER_SPEED, height: 1.78 },
+  guard: { color: 0x243b5e, tint: 0xc2daff, scale: 0.96, speed: CHASER_SPEED, height: 1.75 }
 }
 
 // 用户提供的三视图拆出来的四向立绘：正面 / 左侧 / 背面 / 右侧。
@@ -98,8 +103,126 @@ function resolveCircle(p, radius, boxes) {
   }
 }
 
-function insideXZ(p, box) {
-  return p.x > box.min.x && p.x < box.max.x && p.z > box.min.z && p.z < box.max.z
+function pointInPoly(x, z, poly) {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0]
+    const zi = poly[i][1]
+    const xj = poly[j][0]
+    const zj = poly[j][1]
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
+}
+
+// 精确多边形推出：和 player.js / bicycle.js 同一套几何，避免斜向教学楼粗外接盒在百万大道形成空气墙。
+function resolveCirclePolys(p, radius, list) {
+  if (!list || !list.length) return
+  for (let pass = 0; pass < 4; pass++) {
+    let hit = false
+    for (const item of list) {
+      const b = item.bbox
+      if (b && (p.x < b.minX - radius || p.x > b.maxX + radius || p.z < b.minZ - radius || p.z > b.maxZ + radius)) continue
+      const poly = item.poly
+      if (!poly || poly.length < 3) continue
+      let bx = 0
+      let bz = 0
+      let bd = Infinity
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i]
+        const c = poly[(i + 1) % poly.length]
+        const ex = c[0] - a[0]
+        const ez = c[1] - a[1]
+        const len2 = ex * ex + ez * ez || 1
+        let tt = ((p.x - a[0]) * ex + (p.z - a[1]) * ez) / len2
+        tt = Math.max(0, Math.min(1, tt))
+        const px = a[0] + ex * tt
+        const pz = a[1] + ez * tt
+        const d = (p.x - px) * (p.x - px) + (p.z - pz) * (p.z - pz)
+        if (d < bd) {
+          bd = d
+          bx = px
+          bz = pz
+        }
+      }
+      const inside = pointInPoly(p.x, p.z, poly)
+      const dist = Math.sqrt(bd)
+      if (inside) {
+        let dx = p.x - bx
+        let dz = p.z - bz
+        let len = Math.hypot(dx, dz)
+        if (len < 1e-4) {
+          dx = 0
+          dz = 1
+          len = 1
+        }
+        p.x = bx - (dx / len) * radius
+        p.z = bz - (dz / len) * radius
+        hit = true
+      } else if (dist < radius) {
+        let dx = p.x - bx
+        let dz = p.z - bz
+        let len = Math.hypot(dx, dz)
+        if (len < 1e-4) {
+          dx = 0
+          dz = 1
+          len = 1
+        }
+        p.x = bx + (dx / len) * radius
+        p.z = bz + (dz / len) * radius
+        hit = true
+      }
+    }
+    if (!hit) break
+  }
+}
+
+function insideXZ(p, box, pad = 0) {
+  return p.x > box.min.x - pad && p.x < box.max.x + pad && p.z > box.min.z - pad && p.z < box.max.z + pad
+}
+
+function isZoneClear(p, radius, zone, buildings) {
+  if (!zone) return true
+  if (zone.bounds) {
+    if (
+      p.x < zone.bounds.min.x + radius ||
+      p.x > zone.bounds.max.x - radius ||
+      p.z < zone.bounds.min.z + radius ||
+      p.z > zone.bounds.max.z - radius
+    ) {
+      return false
+    }
+  }
+  if (zone.polyColliders?.length) {
+    for (const item of zone.polyColliders) {
+      const b = item.bbox
+      if (b && (p.x < b.minX - radius || p.x > b.maxX + radius || p.z < b.minZ - radius || p.z > b.maxZ + radius)) continue
+      if (item.poly && pointInPoly(p.x, p.z, item.poly)) return false
+    }
+  } else if (zone.colliders?.length) {
+    if (zone.colliders.some((bb) => insideXZ(p, bb, radius))) return false
+  } else if (buildings?.length) {
+    if (buildings.some((bb) => insideXZ(p, bb, radius))) return false
+  }
+  if (zone.extraColliders?.some((bb) => insideXZ(p, bb, radius))) return false
+  if (zone.treeColliders?.some((bb) => insideXZ(p, bb, radius))) return false
+  return true
+}
+
+function sampleStepPadHeight(world, x, z, baseY) {
+  const pads = world?.stepPads
+  if (!pads || !pads.length) return baseY
+  let best = baseY
+  for (const pad of pads) {
+    const dx = x - pad.x
+    const dz = z - pad.z
+    const lx = dx * pad.cos + dz * pad.sin
+    const lz = -dx * pad.sin + dz * pad.cos
+    if (Math.abs(lx) <= pad.hx && Math.abs(lz) <= pad.hz) {
+      if (pad.top > best) best = pad.top
+    }
+  }
+  return best
 }
 
 export class Chaser {
@@ -114,6 +237,10 @@ export class Chaser {
     this.onTimeout = null
     this.captured = false
     this.chaseTime = 0
+    this.totalChaseTime = 0
+    this.avoidTimer = 0
+    this.avoidSide = 1
+    this.flankSide = 1
     this.held = false
     this.facing = 0
     this.view = 'front'
@@ -129,6 +256,7 @@ export class Chaser {
     scene.add(this.root)
 
     this.material = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
       transparent: true,
       alphaTest: 0.38,
       side: THREE.DoubleSide,
@@ -151,6 +279,22 @@ export class Chaser {
     this.shadow.position.y = 0.018
     this.shadow.renderOrder = 1
     this.root.add(this.shadow)
+
+    // 援兵保安脚底蓝红警戒圈：视觉上与校长一眼区分，避免误以为同角色重叠出重影。
+    this.roleRingMat = new THREE.MeshBasicMaterial({
+      color: 0x3b82f6,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false
+    })
+    this.roleRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 28), this.roleRingMat)
+    this.roleRing.rotation.x = -Math.PI / 2
+    this.roleRing.position.y = 0.032
+    this.roleRing.renderOrder = 2
+    this.roleRing.visible = false
+    this.root.add(this.roleRing)
 
     // 图片加载失败时才退回旧胶囊，避免学校长真的"消失"。
     this.fallback = new THREE.Group()
@@ -289,9 +433,16 @@ export class Chaser {
     this.captured = false
     this.held = false
     this.chaseTime = 0
+    this.totalChaseTime = 0
+    this.avoidTimer = 0
+    this.avoidSide = type === 'guard' ? -1 : 1
+    this.flankSide = Math.random() < 0.5 ? -1 : 1
     this.walkPhase = 0
     this.zone = zoneId
     this.pos.copy(from || this.farEnd(zoneId))
+    this.material.color.setHex(cfg.tint ?? 0xffffff)
+    this.body.scale.setScalar(cfg.scale ?? 1.0)
+    if (this.roleRing) this.roleRing.visible = type === 'guard'
     this.root.visible = true
     this.body.visible = this._loaded > 0
     this.fallback.visible = this._loaded === 0
@@ -301,7 +452,7 @@ export class Chaser {
   /**
    * 在玩家前方 10m 的圆周上采 16 个点：
    * - 排除 zone 外（越界）
-   * - 排除建筑 AABB
+   * - 排除多边形楼体 / 额外碰撞盒 / 树干
    * - 取「最朝向玩家前方」的那个点
    * 不再用 farEnd 的远角（18.87m 远、还可能在楼后）。
    */
@@ -312,15 +463,13 @@ export class Chaser {
     const fx = Math.sin(yaw)
     const fz = Math.cos(yaw)
     const zone = this.world.zones[this.zone] || this.world.zones.outdoor
-    const b = zone?.bounds
     const buildings = this.world.buildings || []
     let best = null
     let bestScore = -Infinity
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2
       const p = new THREE.Vector3(base.x + Math.sin(a) * dist, 0, base.z + Math.cos(a) * dist)
-      if (b && (p.x < b.min.x + 0.4 || p.x > b.max.x - 0.4 || p.z < b.min.z + 0.4 || p.z > b.max.z - 0.4)) continue
-      if (buildings.some((bb) => insideXZ(p, bb))) continue
+      if (!isZoneClear(p, CHASER_RADIUS + 0.08, zone, buildings)) continue
       const score = (p.x - base.x) * fx + (p.z - base.z) * fz
       if (score > bestScore) {
         bestScore = score
@@ -369,56 +518,175 @@ export class Chaser {
     this.held = false
   }
 
-  update(dt, target, targetZone) {
+  update(dt, target, targetZone, opts = null) {
     if (!this.active || this.captured) return
     // 玩家进了房间：校长留在原地等 2 秒再放弃（放弃逻辑在 bits 里计时）
     if (targetZone && targetZone !== this.zone) return
     if (this.held) return
 
-    this.chaseTime += dt
-    if (this.chaseTime >= CHASE_TIMEOUT) {
+    const dx0 = target.x - this.pos.x
+    const dz0 = target.z - this.pos.z
+    const dist0 = Math.hypot(dx0, dz0)
+
+    // 追逐超时：拉开距离（>13m）时正常倒计时 12s；正在贴身紧咬（<=10m）时不会突然在玩家背后凭空蒸发
+    this.totalChaseTime += dt
+    const timeoutRate = dist0 > 13 ? 1.0 : dist0 > 8 ? 0.45 : 0.15
+    this.chaseTime += dt * timeoutRate
+    if (this.chaseTime >= CHASE_TIMEOUT || this.totalChaseTime >= 28) {
       this.abandon()
       this.onTimeout && this.onTimeout()
       return
     }
 
-    const dx = target.x - this.pos.x
-    const dz = target.z - this.pos.z
-    const dist = Math.hypot(dx, dz)
-
-    if (dist > 0.001) {
-      const nx = dx / dist
-      const nz = dz / dist
-      this.pos.x += nx * this.speed * dt
-      this.pos.z += nz * this.speed * dt
-      this.facing = Math.atan2(nx, nz)
+    // 目标点：校长直追，援兵保安在 4.2m 外先向玩家侧前方包抄截击，进入 4.2m 后直接扑抓
+    let aimX = target.x
+    let aimZ = target.z
+    if (this.type === 'guard' && dist0 > 4.2) {
+      const vx = opts?.targetVel?.x || 0
+      const vz = opts?.targetVel?.z || 0
+      const vLen = Math.hypot(vx, vz)
+      let fwdX = dx0 / (dist0 || 1)
+      let fwdZ = dz0 / (dist0 || 1)
+      if (vLen > 0.6) {
+        fwdX = vx / vLen
+        fwdZ = vz / vLen
+      }
+      const perpX = -fwdZ * this.flankSide
+      const perpZ = fwdX * this.flankSide
+      const flankScale = Math.min(1, (dist0 - 4.2) / 5.5)
+      aimX = target.x + fwdX * (1.8 * flankScale) + perpX * (3.2 * flankScale)
+      aimZ = target.z + fwdZ * (1.8 * flankScale) + perpZ * (3.2 * flankScale)
     }
 
-    // 防穿墙：追逐路径上也要被楼体挡住，不能从教学楼里穿出来
+    let dirX = aimX - this.pos.x
+    let dirZ = aimZ - this.pos.z
+    let dirLen = Math.hypot(dirX, dirZ)
+    if (dirLen > 0.001) {
+      dirX /= dirLen
+      dirZ /= dirLen
+    } else {
+      dirX = 0
+      dirZ = 0
+    }
+
+    // 绕障转向：上一帧被建筑墙角或花坛卡住时，沿切线侧滑绕开而不是原地抖动
+    if (this.avoidTimer > 0) {
+      this.avoidTimer = Math.max(0, this.avoidTimer - dt)
+      const angle = this.avoidSide * 1.15
+      const c = Math.cos(angle)
+      const s = Math.sin(angle)
+      const rx = dirX * c - dirZ * s
+      const rz = dirX * s + dirZ * c
+      dirX = rx
+      dirZ = rz
+    }
+
+    // 双追兵排斥力：确保校长和保安永远保持侧翼间距，不重叠闪烁
+    const peers = opts?.peers
+    if (peers && peers.length) {
+      let sepX = 0
+      let sepZ = 0
+      for (const peer of peers) {
+        if (!peer || peer === this || !peer.active || peer.zone !== this.zone) continue
+        const px = this.pos.x - peer.pos.x
+        const pz = this.pos.z - peer.pos.z
+        const pd = Math.hypot(px, pz)
+        if (pd < MIN_PEER_SEP) {
+          const push = (MIN_PEER_SEP - pd) / MIN_PEER_SEP
+          if (pd < 0.01) {
+            const sign = this.type === 'guard' ? 1 : -1
+            sepX += sign
+          } else {
+            sepX += (px / pd) * push * 1.45
+            sepZ += (pz / pd) * push * 1.45
+          }
+        }
+      }
+      if (sepX !== 0 || sepZ !== 0) {
+        dirX += sepX
+        dirZ += sepZ
+        const nLen = Math.hypot(dirX, dirZ)
+        if (nLen > 0.001) {
+          dirX /= nLen
+          dirZ /= nLen
+        }
+      }
+    }
+
+    const prevX = this.pos.x
+    const prevZ = this.pos.z
+    const step = this.speed * dt
+    if (dirLen > 0.001) {
+      this.pos.x += dirX * step
+      this.pos.z += dirZ * step
+      this.facing = Math.atan2(dirX, dirZ)
+    }
+
+    // 硬分离兜底：即使在狭窄走廊/拐角也禁止双追兵叠在同一坐标
+    if (peers && peers.length) {
+      for (const peer of peers) {
+        if (!peer || peer === this || !peer.active || peer.zone !== this.zone) continue
+        let px = this.pos.x - peer.pos.x
+        let pz = this.pos.z - peer.pos.z
+        const pd = Math.hypot(px, pz)
+        const hardMin = 1.15
+        if (pd < hardMin) {
+          if (pd < 0.001) {
+            px = this.type === 'guard' ? 1 : -1
+            pz = 0
+          } else {
+            px /= pd
+            pz /= pd
+          }
+          const shift = (hardMin - pd) * 0.55
+          this.pos.x += px * shift
+          this.pos.z += pz * shift
+        }
+      }
+    }
+
+    // 防穿墙：优先走与 player.js 一致的精确多边形 polyColliders，再兜底粗外接盒；补齐翼楼与树干。
     const zone = this.world.zones[this.zone]
-    if (zone?.colliders) resolveCircle(this.pos, 0.35, zone.colliders)
-    // 自定义教学楼翼楼/门厅不在地形 colliders 里，单独补上；
-    // 否则追人时校长会从翼楼墙面和雨棚里直接穿过去。
-    if (zone?.extraColliders) resolveCircle(this.pos, 0.35, zone.extraColliders)
+    if (zone?.polyColliders?.length) resolveCirclePolys(this.pos, CHASER_RADIUS, zone.polyColliders)
+    else if (zone?.colliders) resolveCircle(this.pos, CHASER_RADIUS, zone.colliders)
+    if (zone?.extraColliders) resolveCircle(this.pos, CHASER_RADIUS, zone.extraColliders)
+    if (zone?.treeColliders) resolveCircle(this.pos, CHASER_RADIUS, zone.treeColliders)
     if (zone?.bounds) {
       this.pos.x = Math.min(zone.bounds.max.x, Math.max(zone.bounds.min.x, this.pos.x))
       this.pos.z = Math.min(zone.bounds.max.z, Math.max(zone.bounds.min.z, this.pos.z))
+    }
+
+    // 检出被障碍挡停：如果本帧位移远小于预期且还没抓到人，立即启动侧滑绕障
+    const moved = Math.hypot(this.pos.x - prevX, this.pos.z - prevZ)
+    if (step > 0.008 && moved < step * 0.35 && dist0 > CAPTURE_DIST_BIKE && this.avoidTimer <= 0) {
+      this.avoidSide = this.avoidSide * -1
+      this.avoidTimer = 0.75
     }
 
     // 跑到玩家身边时步频略微加快，脚步和追逐速度匹配。
     this.walkPhase += dt * WALK_RATE * (this.speed / CHASER_SPEED)
     this.sync()
 
-    if (dist < 1.1 && !this.captured) {
+    // 移动和碰撞推出后的精确抓捕判定：骑车时放宽到车身长度，兼顾地形高度差
+    const postDist = Math.hypot(target.x - this.pos.x, target.z - this.pos.z)
+    const captureRadius = opts?.captureRadius ?? (opts?.onBike ? CAPTURE_DIST_BIKE : CAPTURE_DIST_FOOT)
+    const yDiff = Number.isFinite(target.y) ? Math.abs(target.y - this.root.position.y) : 0
+    if (postDist < captureRadius && yDiff < 2.2 && !this.captured) {
       this.captured = true
       this.onCapture && this.onCapture({ type: this.type })
     }
   }
 
   sync() {
-    // 校园地形有高差：校长也要踩在地上，不然会半截陷进山坡或浮着追人
-    const gy = heightAt(this.pos.x, this.pos.z) + (terrainActive() ? 0.02 : 0)
+    // 校园地形有高差 + 入口铺装/水池浅底：追兵踩在真实地表上
+    const baseY = heightAt(this.pos.x, this.pos.z) + (terrainActive() ? 0.02 : 0)
+    const gy = sampleStepPadHeight(this.world, this.pos.x, this.pos.z, baseY)
     this.root.position.set(this.pos.x, gy, this.pos.z)
+
+    if (this.roleRing?.visible && this.roleRingMat) {
+      const flash = Math.sin(this.totalChaseTime * 11) > 0
+      this.roleRingMat.color.setHex(flash ? 0x3b82f6 : 0xef4444)
+    }
 
     // 分层立绘始终面向镜头；根据镜头在角色哪一侧切换四向图。
     const cam = this.camera
@@ -461,6 +729,8 @@ export class Chaser {
     this.active = false
     this.held = false
     this.chaseTime = 0
+    this.totalChaseTime = 0
+    this.avoidTimer = 0
     this.walkPhase = 0
     this.root.visible = false
   }

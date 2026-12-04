@@ -854,43 +854,90 @@ export function createDragon() {
     }
   }
 
+  function buildGlbFootSkin(skinMesh) {
+    if (!skinMesh || skinMesh.isSkinnedMesh) return null
+    const pos = skinMesh.geometry?.attributes?.position
+    if (!pos) return null
+    const src = pos.array
+    const idxs = []
+    const ox = []
+    const oy = []
+    const oz = []
+    const sides = []
+    const weights = []
+    for (let i = 0; i < pos.count; i++) {
+      const x = src[i * 3]
+      const y = src[i * 3 + 1]
+      const z = src[i * 3 + 2]
+      // 保留队友最新的脚部包络参数，加载时一次性预筛，避免每帧遍历 4.5 万全量顶点
+      if (!(y < 0.16 && Math.abs(x) < 0.24 && Math.abs(z) < 0.32)) continue
+      const sideMask = Math.min(1, Math.abs(x) / 0.08)
+      const weight = Math.min(1, (0.16 - y) / 0.12) * sideMask
+      if (weight <= 0.005) continue
+      idxs.push(i)
+      ox.push(x)
+      oy.push(y)
+      oz.push(z)
+      sides.push(x < 0 ? -1 : 1)
+      weights.push(weight)
+    }
+    return {
+      mesh: skinMesh,
+      count: idxs.length,
+      idx: new Uint32Array(idxs),
+      ox: new Float32Array(ox),
+      oy: new Float32Array(oy),
+      oz: new Float32Array(oz),
+      side: new Int8Array(sides),
+      weight: new Float32Array(weights),
+      restored: true
+    }
+  }
+
   function updateGlbSkin(dt, opts) {
-    if (!glbSkin) return
+    if (!glbSkin || glbSkin.count === 0) return
     const moving = !!opts.moving
     const speed = opts.speed || 0
     walkPhase += dt * (moving ? 7.5 + speed * 1.7 : 1.5)
     walkBlend += ((moving ? 1 : 0) - walkBlend) * Math.min(1, 10 * dt)
-    const amp = 0.46 * walkBlend
-    const { mesh, orig } = glbSkin
-    const pos = mesh.geometry.attributes.position
+    const pos = glbSkin.mesh.geometry.attributes.position
     const arr = pos.array
+    const { count, idx, ox, oy, oz, side, weight } = glbSkin
+
+    if (!moving && walkBlend < 0.003) {
+      if (glbSkin.restored) return
+      walkBlend = 0
+      for (let k = 0; k < count; k++) {
+        const base = idx[k] * 3
+        arr[base] = ox[k]
+        arr[base + 1] = oy[k]
+        arr[base + 2] = oz[k]
+      }
+      pos.needsUpdate = true
+      glbSkin.restored = true
+      return
+    }
+
+    glbSkin.restored = false
+    const amp = 0.46 * walkBlend
     const hipY = 0.14
     const hipZ = 0.015
-    for (let i = 0; i < pos.count; i++) {
-      const x = orig[i * 3]
-      const y = orig[i * 3 + 1]
-      const z = orig[i * 3 + 2]
-      // 只动脚掌附近的一圈顶点；棍子/尾巴/身体不参与，避免整块模型被拉扯闪烁。
-      const footRegion = y < 0.16 && Math.abs(x) < 0.24 && Math.abs(z) < 0.32
-      if (!footRegion) {
-        arr[i * 3] = x
-        arr[i * 3 + 1] = y
-        arr[i * 3 + 2] = z
-        continue
-      }
-      const side = x < 0 ? -1 : 1
-      const sideMask = Math.min(1, Math.abs(x) / 0.08)
-      const weight = Math.min(1, (0.16 - y) / 0.12) * sideMask
-      const swing = Math.sin(walkPhase) * side
-      const ang = swing * amp * weight
-      const lift = Math.max(0, swing) * 0.03 * weight
+    const sinP = Math.sin(walkPhase)
+    for (let k = 0; k < count; k++) {
+      const base = idx[k] * 3
+      const y = oy[k]
+      const z = oz[k]
+      const w = weight[k]
+      const swing = sinP * side[k]
+      const ang = swing * amp * w
+      const lift = swing > 0 ? swing * 0.03 * w : 0
       const c = Math.cos(ang)
       const s = Math.sin(ang)
       const dy = y - hipY
       const dz = z - hipZ
-      arr[i * 3] = x
-      arr[i * 3 + 1] = hipY + dy * c - dz * s + lift
-      arr[i * 3 + 2] = hipZ + dy * s + dz * c
+      arr[base] = ox[k]
+      arr[base + 1] = hipY + dy * c - dz * s + lift
+      arr[base + 2] = hipZ + dy * s + dz * c
     }
     pos.needsUpdate = true
   }
@@ -1062,11 +1109,8 @@ export function createDragon() {
       if (leg.hip.parent) leg.hip.parent.remove(leg.hip)
     }
     body.add(visual)
-    if (skinMesh?.geometry?.attributes?.position) {
-      glbSkin = {
-        mesh: skinMesh,
-        orig: skinMesh.geometry.attributes.position.array.slice()
-      }
+    if (skinMesh && !(gltf.animations && gltf.animations.length)) {
+      glbSkin = buildGlbFootSkin(skinMesh)
     }
   }
 

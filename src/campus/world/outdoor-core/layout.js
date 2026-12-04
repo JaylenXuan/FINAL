@@ -241,19 +241,98 @@ export const LANDMARKS = Object.freeze({
     Object.freeze({ id: 'td', x: -318.5, z: -76.3, rotY: meshRotYForDir(N_NW.x, N_NW.z) })
   ]),
 
-  // 95m 全长镜面水池与图书馆前连片花岗岩广场（基于 OSM w732726579 实测轴网范围）
+  // 95m+ 扩容镜面水池与图书馆前连片花岗岩广场（东南岸压顶石紧贴百万大道 lx=19.4，零草坪缝隙）
   MIRROR_POOL: Object.freeze({
     osmId: 'w732726579',
-    // 水中白色双峰雕塑小台（百万大道局部 lx=36, lz=12，位于宽阔北中段水面中央）
-    sculpture: Object.freeze(localToWorld(-270.2, -152.4, meshRotYForDir(U_NE.x, U_NE.z), 36.0, 12.0)),
-    // 图书馆 45° 台阶前硬质花岗岩广场（大道局部坐标，覆盖水池东北岸至图书馆台阶脚的空绿带，构图需排除水池与图书馆多边形）
+    // 扩容后水池轮廓（面积 ~2450m^2；东南岸 lx=20.52 -> 含 1.13m 暗槽与压顶石后外沿 lx=19.39 齐平百万大道）
+    expandedPoly: Object.freeze([
+      Object.freeze([-319.75, -128.37]),
+      Object.freeze([-253.65, -201.13]),
+      Object.freeze([-301.67, -200.44]),
+      Object.freeze([-303.93, -170.89]),
+      Object.freeze([-316.42, -168.45]),
+      Object.freeze([-326.48, -165.7]),
+      Object.freeze([-341.03, -150.28])
+    ]),
+    // 水中白色双峰雕塑小台（百万大道局部 lx=35, lz=10，位于宽阔北中段水面中央）
+    sculpture: Object.freeze(localToWorld(-270.2, -152.4, meshRotYForDir(U_NE.x, U_NE.z), 35.0, 10.0)),
+    // 图书馆 45° 台阶前硬质花岗岩广场（覆盖水池东北/西北/西南残余边角至图书馆与国旗走廊，构图排除水池与图书馆多边形）
     libPlaza: Object.freeze({
       lx0: 19.2,
       lx1: 76.0,
-      lz0: 11.5,
+      lz0: -52.5,
       lz1: 50.0,
       lift: 0.055
     })
+  }),
+
+  // 3 处校园紫金共享单车停放点（均位于花岗岩开阔铺装，避开水池、建筑与行道树）
+  BIKE_SPOTS: Object.freeze([
+    Object.freeze({
+      id: 'bike_tb',
+      label: '教学楼B 门前单车',
+      x: -233.56,
+      z: -175.18,
+      yaw: meshRotYForDir(U_NE.x, U_NE.z)
+    }),
+    Object.freeze({
+      id: 'bike_pool',
+      label: '百万大道镜面水池旁单车',
+      x: -274.73,
+      z: -170.02,
+      yaw: meshRotYForDir(U_NE.x, U_NE.z)
+    }),
+    Object.freeze({
+      id: 'bike_lib',
+      label: '大学图书馆广场单车',
+      x: -281.25,
+      z: -205.67,
+      yaw: meshRotYForDir(U_NE.x, U_NE.z) + Math.PI * 0.65
+    })
+  ]),
+
+  // GTA 街区水牌触发区域（按优先级从具体地标到百万大道主干道匹配）
+  DISTRICTS: Object.freeze([
+    Object.freeze({
+      id: 'teaching_b',
+      name: 'TEACHING BUILDING B',
+      zh: '教学楼 B 广场',
+      x: -223.0,
+      z: -185.0,
+      radius: 18
+    }),
+    Object.freeze({
+      id: 'library',
+      name: 'UNIVERSITY LIBRARY',
+      zh: '大学图书馆',
+      x: -306.0,
+      z: -212.0,
+      radius: 26
+    }),
+    Object.freeze({
+      id: 'flag_pool',
+      name: 'FLAG CORRIDOR & POOL',
+      zh: '国旗走廊与镜面水池',
+      x: -312.0,
+      z: -132.0,
+      radius: 28
+    }),
+    Object.freeze({
+      id: 'million_ave',
+      name: 'MILLION AVENUE',
+      zh: '百万大道',
+      x: -270.2,
+      z: -152.4,
+      radius: 56
+    })
+  ]),
+
+  // 中央「爱护草坪」禁踩/禁骑区（百万大道局部坐标，供 GTA 多级通缉判定）
+  LAWN_FORBIDDEN: Object.freeze({
+    lx0: -9.1,
+    lx1: 9.1,
+    lz0: -46.0,
+    lz1: 33.8
   }),
 
   // 图 2 百万大道东北尽头三层补景（行政楼与教学楼 A/B 之间空旷地平线收口）

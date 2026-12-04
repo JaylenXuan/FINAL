@@ -2,10 +2,11 @@ import * as THREE from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 
 /**
- * 95m 全长镜面水池（OSM w732726579）+ 图书馆 45° 台阶前连片花岗岩广场
+ * 95m+ 扩容镜面水池（OSM w732726579 / layout.LANDMARKS.MIRROR_POOL.expandedPoly）
+ * + 图书馆 45° 台阶前连片花岗岩硬质广场（覆盖东北/西北/西南全部残余边角，零草坪缝隙）
  *
  * 视觉对标：docs/reference/R8-pool-welcome.jpg、R8b-pool-long.jpg、R5-avenue-admin.jpg
- * 性能红线：全模块共 6 个 Mesh（6 draw calls <= 10），零 PointLight。
+ * 性能红线：全模块共 6 个 Mesh（6 draw calls <= 8），零 PointLight。
  *
  * 导出签名：
  *   buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurface, demoSafe = false })
@@ -13,22 +14,18 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
  *   { group, stepPads, colliders, interactables: [], anchors: [], update(dt) }
  */
 
-// OSM w732726579 默认轮廓（仅在调用方未传入 waterPoly 时兜底）
+// 扩容镜面水池 7 顶点默认轮廓（与 layout.LANDMARKS.MIRROR_POOL.expandedPoly 严格同步）
 const DEFAULT_WATER_POLY = [
-  [-321.27, -133.48],
-  [-311.79, -143.01],
-  [-309.87, -141.13],
-  [-292.89, -160.03],
-  [-292.39, -165.53],
-  [-257.05, -203.38],
-  [-306.2, -201.55],
-  [-306.18, -172.8],
-  [-306.17, -155.85],
-  [-327.53, -154.37],
-  [-334.95, -146.93]
+  [-319.75, -128.37],
+  [-253.65, -201.13],
+  [-301.67, -200.44],
+  [-303.93, -170.89],
+  [-316.42, -168.45],
+  [-326.48, -165.7],
+  [-341.03, -150.28]
 ]
 
-// 图书馆 OSM w544063811 1.018× 勒脚默认排除轮廓（在 layout.LANDMARKS.MIRROR_POOL 未提供时兜底）
+// 图书馆 OSM w544063811 原始轮廓（放大 1.018× 作为勒脚默认排除多边形）
 const DEFAULT_LIB_RAW = [
   [-350.12, -148.43],
   [-345.81, -153.11],
@@ -61,11 +58,13 @@ const DEFAULT_LIB_RAW = [
   [-357.37, -155.52]
 ]
 
-const TROUGH_W = 0.45 // R8 池边 0.45m 宽鹅卵石暗槽
 const LIP_W = 0.10 // 内侧细石挡水边
-const COPING_W = 0.58 // 外侧深灰花岗岩压顶石沿宽度
-const PLAZA_LIFT = 0.055 // 与百万大道 0.06 衔接，微低 5mm 避免边缘 Z-fighting
-const CELL_SIZE = 2.0 // 贴坡细分格 2m×2m，stepPads 合并为 4m×2m
+const TROUGH_W = 0.45 // R8 池边 0.45m 宽鹅卵石暗槽
+const COPING_W = 0.58 // 外侧深灰花岗岩压顶石沿宽度（总外扩 1.13m，东南岸正好落 lx=19.39 咬合百万大道 19.40）
+const PLAZA_LIFT = 0.055 // 与百万大道 0.060 衔接，微低 5mm 避免边缘 Z-fighting
+const CELL_SIZE = 2.0 // 主网格 2m×2m 贴坡细分，stepPads 优先合并为 4m×2m
+const SUB_DIV = 4 // 边界格 4×4（0.5m×0.5m）细分，彻底吃掉斜岸与狭缝残余绿草
+const MITER_LIMIT = 1.65 // 锐角凸角（如东北 45° 角）自动平切倒角，零尖刺零自交
 
 /* ------------------------------------------------------------------ *
  * 几何与多边形小工具
@@ -147,6 +146,61 @@ function polyClearance(x, z, pts) {
 }
 
 /**
+ * 为多边形生成一组「同拓扑」等距外扩环（支持凸角斜接、凹角内收、锐角自动平切倒角）。
+ * 所有偏移距离共享相同顶点数与绕序，确保挡水沿/暗槽/压顶石无缝拼接、零自交、边角饱满。
+ */
+function buildMatchedOffsetRings(poly, edges, offsets, miterLimit = MITER_LIMIT) {
+  const rings = offsets.map(() => [])
+  for (let i = 0; i < edges.length; i++) {
+    const prev = edges[(i - 1 + edges.length) % edges.length]
+    const curr = edges[i]
+    const v = curr.a
+    const bx = prev.nx + curr.nx
+    const bz = prev.nz + curr.nz
+    const blen = Math.hypot(bx, bz)
+    const dot = prev.nx * curr.nx + prev.nz * curr.nz
+    const denom = 1 + dot
+    const ux = blen > 1e-4 ? bx / blen : curr.nx
+    const uz = blen > 1e-4 ? bz / blen : curr.nz
+    const miterScale = denom > 1e-3 ? Math.hypot(bx / denom, bz / denom) : 10
+    const isConvex = !pointInPoly(v[0] + ux * 0.2, v[1] + uz * 0.2, poly)
+    const needBevel = isConvex && miterScale > miterLimit
+
+    if (!needBevel && denom > 1e-3) {
+      const mx = bx / denom
+      const mz = bz / denom
+      for (let k = 0; k < offsets.length; k++) {
+        const d = offsets[k]
+        rings[k].push([v[0] + mx * d, v[1] + mz * d])
+      }
+    } else {
+      // 锐角凸角：以垂直平分线的平切线截取两侧偏移直线，形成饱满的建筑切角
+      const d0x = prev.dx / prev.len
+      const d0z = prev.dz / prev.len
+      const d1x = curr.dx / curr.len
+      const d1z = curr.dz / curr.len
+      const den0 = d0x * ux + d0z * uz
+      const den1 = d1x * ux + d1z * uz
+      for (let k = 0; k < offsets.length; k++) {
+        const d = offsets[k]
+        const cutDist = miterLimit * d
+        const p0x = v[0] + prev.nx * d
+        const p0z = v[1] + prev.nz * d
+        const p1x = v[0] + curr.nx * d
+        const p1z = v[1] + curr.nz * d
+        const num0 = cutDist - (prev.nx * d * ux + prev.nz * d * uz)
+        const num1 = cutDist - (curr.nx * d * ux + curr.nz * d * uz)
+        const t0 = Math.abs(den0) > 1e-4 ? num0 / den0 : 0
+        const t1 = Math.abs(den1) > 1e-4 ? num1 / den1 : 0
+        rings[k].push([p0x + d0x * t0, p0z + d0z * t0])
+        rings[k].push([p1x + d1x * t1, p1z + d1z * t1])
+      }
+    }
+  }
+  return rings
+}
+
+/**
  * 构建位于局部 XY 平面（法线 +Z）的多边形 ShapeGeometry，中心在 (cx, cz)。
  * 当挂载到 rotation.x = -Math.PI/2、position = (cx, y, cz) 的 Mesh/Reflector 时，
  * 每个局部点 (wx - cx, -(wz - cz), 0) 精确映射到世界坐标 (wx, y, wz) 且法线朝 +Y。
@@ -159,7 +213,6 @@ function makeLocalWaterShapeGeo(pts, cx, cz, uvScale = 2.0) {
   }
   shape.closePath()
   const geo = new THREE.ShapeGeometry(shape)
-  // 归一化 UV 为米制（ShapeGeometry 默认 UV = 原始坐标）
   const uv = geo.attributes.uv
   for (let i = 0; i < uv.count; i++) {
     uv.setXY(i, uv.getX(i) / uvScale, uv.getY(i) / uvScale)
@@ -256,7 +309,6 @@ function createWaterRippleNormalMap() {
     const v = (y / S) * TAU
     for (let x = 0; x < S; x++) {
       const u = (x / S) * TAU
-      // 多频整数周期叠加，确保 4 边严格无缝平铺
       const dx =
         0.42 * Math.cos(u * 2 + v * 1) +
         0.30 * Math.cos(u * 4 - v * 3 + 1.1) +
@@ -295,14 +347,12 @@ function createPebbleMaps() {
   bumpCanvas.width = bumpCanvas.height = S
   const bg = bumpCanvas.getContext('2d')
 
-  // 深黑湿润缝底
   cg.fillStyle = '#13171a'
   cg.fillRect(0, 0, S, S)
   bg.fillStyle = '#181818'
   bg.fillRect(0, 0, S, S)
 
   const rnd = prng(8821)
-  // 网格抖动排布鹅卵石，并跨边界平铺保证无缝
   const rows = 14
   const cols = 14
   const cell = S / rows
@@ -379,7 +429,6 @@ function createGraniteMaps({ base = '#c2bfb6', joint = 'rgba(98,94,88,0.48)', se
   const rnd = prng(seed)
   const tile = S / 4
 
-  // 4×4 错缝石板（600mm 模数，每块亮度微调）
   for (let r = 0; r < 4; r++) {
     const xOff = (r % 2) * (tile * 0.5)
     for (let k = -1; k <= 4; k++) {
@@ -396,7 +445,6 @@ function createGraniteMaps({ base = '#c2bfb6', joint = 'rgba(98,94,88,0.48)', se
     }
   }
 
-  // 花岗岩细骨料斑点（同步写入 bump）
   for (let i = 0; i < 6500; i++) {
     const px = rnd() * S
     const py = rnd() * S
@@ -409,7 +457,6 @@ function createGraniteMaps({ base = '#c2bfb6', joint = 'rgba(98,94,88,0.48)', se
     bg.fillRect(px, py, 1.8, 1.8)
   }
 
-  // 水平与错缝竖向石板缝
   cg.strokeStyle = joint
   cg.lineWidth = 2.2
   bg.strokeStyle = '#383838'
@@ -492,10 +539,8 @@ function buildTwinPeakSculpture(whiteGeos, darkGeos, layout, { x, z, rotY, water
     g.translate(wp.x, deckTop, wp.z)
     whiteGeos.push(g)
   }
-  // 主峰（高 2.25m）与次峰（高 1.48m）
   addPeak(-0.85, 0.25, 1.55, 1.25, 2.25, 0.12)
   addPeak(1.05, 0.15, 1.15, 0.98, 1.48, -0.18)
-  // 双峰之间连接白色山脊矮体块
   const bridge = layout.localToWorld(x, z, rotY, 0.1, 0.2)
   whiteGeos.push(layout.makeTransformedBox(1.5, 0.62, 0.82, bridge.x, deckTop + 0.31, bridge.z, rotY))
 
@@ -511,7 +556,6 @@ function buildTwinPeakSculpture(whiteGeos, darkGeos, layout, { x, z, rotY, water
       whiteGeos.push(layout.makeTransformedBox(postT, frameH, postT, wp.x, deckTop + frameH * 0.5, wp.z, rotY))
     }
   }
-  // 顶框四根横梁
   for (const pz of [frameZ - frameD * 0.5, frameZ + frameD * 0.5]) {
     const wp = layout.localToWorld(x, z, rotY, 0, pz)
     whiteGeos.push(layout.makeTransformedBox(frameW + postT, 0.11, postT, wp.x, deckTop + frameH, wp.z, rotY))
@@ -528,7 +572,8 @@ function buildTwinPeakSculpture(whiteGeos, darkGeos, layout, { x, z, rotY, water
 
 export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurface, demoSafe = false } = {}) {
   const H = (x, z) => (heightAt ? heightAt(x, z) : 0)
-  const poly = cleanRing(waterPoly)
+  const mpCfg = layout?.LANDMARKS?.MIRROR_POOL || {}
+  const poly = cleanRing(waterPoly || mpCfg.expandedPoly || DEFAULT_WATER_POLY)
   const [wcx, wcz] = polyCentroid(poly)
   const surfaceY = typeof waterSurface === 'number' && Number.isFinite(waterSurface) ? waterSurface : H(wcx, wcz) - 0.14
 
@@ -622,7 +667,6 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
   waterSurfaceMesh.renderOrder = 1
   group.add(waterSurfaceMesh)
 
-  // Reflector 上方 8mm 的半透明深墨绿/黑曜石水体微涟漪层（FrontSide，避免挡住 Reflector 虚像相机）
   const tintGeo = makeLocalWaterShapeGeo(poly, wcx, wcz, 4.2)
   const tintMesh = new THREE.Mesh(tintGeo, tintMat)
   tintMesh.name = 'mirror_pool_tint_ripples'
@@ -632,7 +676,7 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
   tintMesh.receiveShadow = true
   group.add(tintMesh)
 
-  /* ---------- 3. 池底鹅卵石 + 沿周界 0.45m 鹅卵石暗槽 + 深灰花岗岩压顶石沿 ---------- */
+  /* ---------- 3. 池底鹅卵石 + 共拓扑等距外扩 0.45m 鹅卵石暗槽 & 0.58m 深灰花岗岩压顶石沿 ---------- */
   const pebbleGeos = []
   const copingGeos = []
   const whiteGeos = []
@@ -657,7 +701,6 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
     let nz = (areaSign * dx) / len
     const mx = (a[0] + b[0]) * 0.5
     const mz = (a[1] + b[1]) * 0.5
-    // 用点在多边形内测试做二次校验，确保法线严格朝水池外侧
     if (pointInPoly(mx + nx * 0.18, mz + nz * 0.18, poly)) {
       nx = -nx
       nz = -nz
@@ -665,121 +708,140 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
     edgeInfos.push({ a, b, dx, dz, len, nx, nz, mx, mz })
   }
 
-  const yFloor = surfaceY - 0.24
-  const yLip = surfaceY + 0.032
-  const yTrough = surfaceY + 0.022
-  const yCoping = surfaceY + 0.085
   const d0 = -0.02
   const d1 = LIP_W
   const d2 = LIP_W + TROUGH_W
-  const d3 = LIP_W + TROUGH_W + COPING_W
+  const d3 = LIP_W + TROUGH_W + COPING_W // 1.13m，东南岸正好落在 lx=19.39 咬合百万大道 lx=19.40
+  const [ring0, ring1, ring2, ring3] = buildMatchedOffsetRings(poly, edgeInfos, [d0, d1, d2, d3], MITER_LIMIT)
 
-  const P = (pt, nx, nz, d, y) => [pt[0] + nx * d, y, pt[1] + nz * d]
+  const yFloor = surfaceY - 0.24
+  const yLip = surfaceY + 0.032
+  const yTrough = surfaceY + 0.022
+  const yCopingBase = surfaceY + 0.085
 
-  for (const e of edgeInfos) {
-    const { a, b, len, nx, nz } = e
-    const ha = H(a[0] + nx * d3, a[1] + nz * d3)
-    const hb = H(b[0] + nx * d3, b[1] + nz * d3)
-    const ySkirt = Math.min(surfaceY - 0.65, Math.min(ha, hb) - 0.50)
+  const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 
-    // (a) 水池内侧垂壁 + 10cm 细挡水石沿
-    copingQ.quad(P(a, nx, nz, d0, yFloor), P(b, nx, nz, d0, yFloor), P(b, nx, nz, d0, yLip), P(a, nx, nz, d0, yLip), [-nx, 0, -nz])
-    copingQ.quad(P(a, nx, nz, d0, yLip), P(b, nx, nz, d0, yLip), P(b, nx, nz, d1, yLip), P(a, nx, nz, d1, yLip), [0, 1, 0])
-    copingQ.quad(P(a, nx, nz, d1, yTrough), P(b, nx, nz, d1, yTrough), P(b, nx, nz, d1, yLip), P(a, nx, nz, d1, yLip), [nx, 0, nz])
+  // 逐段细分构建同心挡水沿、鹅卵石暗槽、压顶石与贴坡挡土裙边（无自交、边角饱满、高坡处无缝收住绿草）
+  const ringLen = ring3.length
+  let uAccum = 0
+  for (let i = 0; i < ringLen; i++) {
+    const j = (i + 1) % ringLen
+    const segLen = Math.hypot(ring3[j][0] - ring3[i][0], ring3[j][1] - ring3[i][1])
+    if (segLen < 1e-3) continue
 
-    // (b) 0.45m 宽鹅卵石暗槽（参考 R8/R8b）
-    pebbleQ.quad(
-      P(a, nx, nz, d1, yTrough),
-      P(b, nx, nz, d1, yTrough),
-      P(b, nx, nz, d2, yTrough),
-      P(a, nx, nz, d2, yTrough),
-      [0, 1, 0],
-      [
-        [0, 0],
-        [len / 0.85, 0],
-        [len / 0.85, TROUGH_W / 0.85],
-        [0, TROUGH_W / 0.85]
-      ]
-    )
-
-    // (c) 外侧深灰花岗岩压顶石沿 + 外立面接地裙边
-    copingQ.quad(P(a, nx, nz, d2, yTrough), P(b, nx, nz, d2, yTrough), P(b, nx, nz, d2, yCoping), P(a, nx, nz, d2, yCoping), [-nx, 0, -nz])
-    copingQ.quad(
-      P(a, nx, nz, d2, yCoping),
-      P(b, nx, nz, d2, yCoping),
-      P(b, nx, nz, d3, yCoping),
-      P(a, nx, nz, d3, yCoping),
-      [0, 1, 0],
-      [
-        [0, 0],
-        [len / 1.8, 0],
-        [len / 1.8, COPING_W / 1.8],
-        [0, COPING_W / 1.8]
-      ]
-    )
-    copingQ.quad(P(a, nx, nz, d3, ySkirt), P(b, nx, nz, d3, ySkirt), P(b, nx, nz, d3, yCoping), P(a, nx, nz, d3, yCoping), [nx, 0, nz])
-
-    // (d) 紧贴多边形内侧的浅碰撞保护（缩进水内 0.75m 且间距 1.45m，防落水同时绝不在斜边误触发双盒夹角 Unstuck）
-    const colSteps = Math.max(1, Math.ceil(len / 1.45))
-    for (let k = 0; k < colSteps; k++) {
-      const t = (k + 0.5) / colSteps
-      const ix = a[0] + e.dx * t - nx * 0.75
-      const iz = a[1] + e.dz * t - nz * 0.75
-      if (!pointInPoly(ix, iz, poly)) continue
-      colliders.push({
-        min: new THREE.Vector3(ix - 0.18, surfaceY - 0.35, iz - 0.18),
-        max: new THREE.Vector3(ix + 0.18, surfaceY + 1.15, iz + 0.18)
-      })
+    const sdx = ring3[j][0] - ring3[i][0]
+    const sdz = ring3[j][1] - ring3[i][1]
+    let snx = (-areaSign * sdz) / segLen
+    let snz = (areaSign * sdx) / segLen
+    const smx = (ring2[i][0] + ring2[j][0]) * 0.5
+    const smz = (ring2[i][1] + ring2[j][1]) * 0.5
+    if (pointInPoly(smx + snx * 0.12, smz + snz * 0.12, ring2)) {
+      snx = -snx
+      snz = -snz
     }
 
-    // (e) 外侧亲水压顶步道 stepPads（仅在地形接近水面的可通行岸段登记）
-    const edgeRotY = layout.meshRotYForDir(e.dx, e.dz)
-    const padSegs = Math.max(1, Math.ceil(len / 3.0))
-    const padHalfZ = len / padSegs / 2
-    for (let k = 0; k < padSegs; k++) {
-      const t = (k + 0.5) / padSegs
-      const px = a[0] + e.dx * t + nx * (d2 + COPING_W * 0.5)
-      const pz = a[1] + e.dz * t + nz * (d2 + COPING_W * 0.5)
-      const groundY = H(px, pz)
-      if (Math.abs(groundY - surfaceY) > 0.72) continue
-      stepPads.push(layout.makeStepPad(px, pz, COPING_W * 0.55, padHalfZ, edgeRotY, Math.max(yCoping, groundY + 0.04)))
+    const subs = Math.max(1, Math.ceil(segLen / 3.0))
+    const segRotY = layout.meshRotYForDir(sdx, sdz)
+
+    for (let s = 0; s < subs; s++) {
+      const t0 = s / subs
+      const t1 = (s + 1) / subs
+      const u0 = uAccum + segLen * t0
+      const u1 = uAccum + segLen * t1
+
+      const a0 = lerp2(ring0[i], ring0[j], t0)
+      const b0 = lerp2(ring0[i], ring0[j], t1)
+      const a1 = lerp2(ring1[i], ring1[j], t0)
+      const b1 = lerp2(ring1[i], ring1[j], t1)
+      const a2 = lerp2(ring2[i], ring2[j], t0)
+      const b2 = lerp2(ring2[i], ring2[j], t1)
+      const a3 = lerp2(ring3[i], ring3[j], t0)
+      const b3 = lerp2(ring3[i], ring3[j], t1)
+
+      const ha = H(a3[0], a3[1])
+      const hb = H(b3[0], b3[1])
+      // 低处保持平齐水面 +8.5cm；东北高坡处压顶石顺坡起挡土石沿（略低于百万大道 +0.060，高于广场 +0.055），彻底封死绿草带
+      const yTopA = Math.max(yCopingBase, ha + 0.058)
+      const yTopB = Math.max(yCopingBase, hb + 0.058)
+      const ySkirtA = Math.min(surfaceY - 0.85, ha - 0.65)
+      const ySkirtB = Math.min(surfaceY - 0.85, hb - 0.65)
+
+      // (a) 水池内侧垂壁 + 10cm 细挡水石沿
+      copingQ.quad([a0[0], yFloor, a0[1]], [b0[0], yFloor, b0[1]], [b0[0], yLip, b0[1]], [a0[0], yLip, a0[1]], [-snx, 0, -snz])
+      copingQ.quad([a0[0], yLip, a0[1]], [b0[0], yLip, b0[1]], [b1[0], yLip, b1[1]], [a1[0], yLip, a1[1]], [0, 1, 0])
+      copingQ.quad([a1[0], yTrough, a1[1]], [b1[0], yTrough, b1[1]], [b1[0], yLip, b1[1]], [a1[0], yLip, a1[1]], [snx, 0, snz])
+
+      // (b) 0.45m 宽鹅卵石暗槽（参考 R8/R8b）
+      pebbleQ.quad(
+        [a1[0], yTrough, a1[1]],
+        [b1[0], yTrough, b1[1]],
+        [b2[0], yTrough, b2[1]],
+        [a2[0], yTrough, a2[1]],
+        [0, 1, 0],
+        [
+          [u0 / 0.85, 0],
+          [u1 / 0.85, 0],
+          [u1 / 0.85, TROUGH_W / 0.85],
+          [u0 / 0.85, TROUGH_W / 0.85]
+        ]
+      )
+
+      // (c) 外侧深灰花岗岩压顶石沿（内挡土面 + 顶面 + 外落地裙边）
+      copingQ.quad([a2[0], yTrough, a2[1]], [b2[0], yTrough, b2[1]], [b2[0], yTopB, b2[1]], [a2[0], yTopA, a2[1]], [-snx, 0, -snz])
+      copingQ.quad(
+        [a2[0], yTopA, a2[1]],
+        [b2[0], yTopB, b2[1]],
+        [b3[0], yTopB, b3[1]],
+        [a3[0], yTopA, a3[1]],
+        [0, 1, 0],
+        [
+          [u0 / 1.8, 0],
+          [u1 / 1.8, 0],
+          [u1 / 1.8, COPING_W / 1.8],
+          [u0 / 1.8, COPING_W / 1.8]
+        ]
+      )
+      copingQ.quad([a3[0], ySkirtA, a3[1]], [b3[0], ySkirtB, b3[1]], [b3[0], yTopB, b3[1]], [a3[0], yTopA, a3[1]], [snx, 0, snz])
+
+      // (d) 亲水压顶步道 stepPad
+      const pmx = (a2[0] + b2[0] + a3[0] + b3[0]) * 0.25
+      const pmz = (a2[1] + b2[1] + a3[1] + b3[1]) * 0.25
+      const subLen = Math.hypot(b3[0] - a3[0], b3[1] - a3[1])
+      if (subLen > 0.2) {
+        stepPads.push(layout.makeStepPad(pmx, pmz, COPING_W * 0.56, subLen * 0.52, segRotY, (yTopA + yTopB) * 0.5))
+      }
     }
+    uAccum += segLen
   }
 
-  // 转角圆润封口（凸角处补齐鹅卵石槽与花岗岩压顶，杜绝 V 形缺口）
-  for (let i = 0; i < edgeInfos.length; i++) {
-    const prev = edgeInfos[(i - 1 + edgeInfos.length) % edgeInfos.length]
-    const curr = edgeInfos[i]
-    const v = curr.a
-    const bnx = prev.nx + curr.nx
-    const bnz = prev.nz + curr.nz
-    const blen = Math.hypot(bnx, bnz)
-    if (blen < 1e-3) continue
-    const ux = bnx / blen
-    const uz = bnz / blen
-    if (pointInPoly(v[0] + ux * 0.25, v[1] + uz * 0.25, poly)) continue
-
-    pebbleQ.quad(
-      P(v, prev.nx, prev.nz, d1, yTrough),
-      P(v, prev.nx, prev.nz, d2, yTrough),
-      P(v, ux, uz, d2 * 1.12, yTrough),
-      P(v, curr.nx, curr.nz, d2, yTrough),
-      [0, 1, 0]
-    )
-    copingQ.quad(
-      P(v, prev.nx, prev.nz, d2, yCoping),
-      P(v, prev.nx, prev.nz, d3, yCoping),
-      P(v, ux, uz, d3 * 1.14, yCoping),
-      P(v, curr.nx, curr.nz, d3, yCoping),
-      [0, 1, 0]
-    )
+  // 浅水镜面池可涉水通行（无空气墙！下水由 gta-juice.js 触发 GTA 涉水通缉；脚踩池底 surfaceY - 0.14 模拟齐踝浅水）
+  const polyColliders = []
+  {
+    let wMinX = Infinity
+    let wMaxX = -Infinity
+    let wMinZ = Infinity
+    let wMaxZ = -Infinity
+    for (const [x, z] of poly) {
+      if (x < wMinX) wMinX = x
+      if (x > wMaxX) wMaxX = x
+      if (z < wMinZ) wMinZ = z
+      if (z > wMaxZ) wMaxZ = z
+    }
+    const bedY = surfaceY - 0.14
+    const step = 4.0
+    for (let x = wMinX + 2; x <= wMaxX; x += step) {
+      for (let z = wMinZ + 2; z <= wMaxZ; z += step) {
+        if (pointInPoly(x, z, ring2)) {
+          stepPads.push(layout.makeStepPad(x, z, step * 0.54, step * 0.54, 0, bedY))
+        }
+      }
+    }
   }
 
   /* ---------- 4. 水池北中段白色双峰几何景观雕塑 / 亲水小台（Draw Call 5） ---------- */
-  const mpCfg = layout?.LANDMARKS?.MIRROR_POOL || {}
   const scCfg = mpCfg.sculpture || {}
-  const scX = typeof scCfg.x === 'number' ? scCfg.x : -290.5
-  const scZ = typeof scCfg.z === 'number' ? scCfg.z : -189.0
+  const scX = typeof scCfg.x === 'number' ? scCfg.x : -289.38
+  const scZ = typeof scCfg.z === 'number' ? scCfg.z : -183.34
   const scRotY = typeof scCfg.rotY === 'number' ? scCfg.rotY : layout.LANDMARKS.AVENUE.rotY
   buildTwinPeakSculpture(whiteGeos, copingGeos, layout, {
     x: scX,
@@ -788,20 +850,20 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
     waterSurface: surfaceY
   })
 
-  /* ---------- 5. 图书馆 45° 台阶前连片花岗岩硬质广场（Draw Call 6，参考 R5 右侧） ---------- */
+  /* ---------- 5. 图书馆 45° 台阶前与水池周边连片花岗岩硬质广场（Draw Call 6，零裸露绿草） ---------- */
   const ave = layout.LANDMARKS.AVENUE
   const lp = mpCfg.libPlaza || {}
   const lpOrigin = lp.origin || (typeof lp.cx === 'number' ? { x: lp.cx, z: lp.cz } : ave.center)
   const lpRotY = typeof lp.rotY === 'number' ? lp.rotY : ave.rotY
   const lpX0 = lp.x0 ?? lp.lx0 ?? lp.minX ?? 19.2
-  const lpX1 = lp.x1 ?? lp.lx1 ?? lp.maxX ?? 71.2
-  const lpZ0 = lp.z0 ?? lp.lz0 ?? lp.minZ ?? 13.0
-  const lpZ1 = lp.z1 ?? lp.lz1 ?? lp.maxZ ?? 49.0
+  const lpX1 = lp.x1 ?? lp.lx1 ?? lp.maxX ?? 76.0
+  const lpZ0 = lp.z0 ?? lp.lz0 ?? lp.minZ ?? -52.5
+  const lpZ1 = lp.z1 ?? lp.lz1 ?? lp.maxZ ?? 50.0
   const plazaLift = typeof lp.lift === 'number' ? lp.lift : PLAZA_LIFT
-  const waterMargin = lp.waterMargin ?? d3 + 0.12
-  const libMargin = lp.libMargin ?? 0.35
+  const waterVisualMargin = lp.waterMargin ?? d3 - 0.22 // 视觉石板轻咬压顶石外沿 22cm，彻底消除斜岸锯齿草缝
+  const libMargin = lp.libMargin ?? 0.0
 
-  // 汇总排除多边形：兼容 layout.LANDMARKS.MIRROR_POOL.libPlaza 传入规则 + 默认 1.018× 图书馆勒脚
+  // 排除多边形：兼容外部配置 + 默认 1.018× 图书馆勒脚
   const excludePolys = []
   if (Array.isArray(lp.excludePolys) && lp.excludePolys.length) {
     for (const ep of lp.excludePolys) {
@@ -815,7 +877,7 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
   const excludeRects = Array.isArray(lp.excludeRects) ? lp.excludeRects : []
   const excludeFn = typeof lp.excludeFn === 'function' ? lp.excludeFn : null
 
-  // 图书馆 45° 台阶自身占用范围（避免广场石板和台阶 stepPads 打架）
+  // 图书馆 45° 台阶自身占用范围（避免广场石板与 18 级台阶 stepPads 重叠）
   const libGate = layout.LANDMARKS.LIBRARY_GATE
   const libTopHalf = libGate.topLandingDepth / 2
   const libZFoot =
@@ -830,16 +892,45 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
     const dz = wz - libGate.z
     const lx = libCos * dx - libSin * dz
     const lz = libSin * dx + libCos * dz
-    // 让花岗岩广场顺滑伸入首级台阶底边下 1.2m，彻底消灭 45° 台阶脚两侧的小绿草三角
-    return Math.abs(lx) <= libGate.width * 0.5 - 0.4 && lz >= -2.2 && lz <= libZFoot - 1.2
+    return Math.abs(lx) <= libGate.width * 0.5 + 0.35 && lz >= -2.2 && lz <= libZFoot - 0.08
   }
 
-  const isExcludedPoint = (wx, wz, lx, lz) => {
-    if (polyClearance(wx, wz, poly) < waterMargin) return true
-    for (const ep of excludePolys) {
-      if (polyClearance(wx, wz, ep) < libMargin) return true
-    }
+  // 国旗走廊 seg1 外缘约束（局部 +X 朝水池侧；石板半宽 SLAB_HALF = 3.575m，广场止步于走廊临池石沿，绝不越过 seg1 外缘）
+  const fc = layout.LANDMARKS.FLAG_CORRIDOR
+  const fcS1 = fc.seg1
+  const fcSlabHalf = fc.width * 0.5 + 0.55 * 0.5 + 0.5
+  const fcCos = Math.cos(fcS1.rotY)
+  const fcSin = Math.sin(fcS1.rotY)
+  const beyondFlagCorridor = (wx, wz) => {
+    const dx = wx - fcS1.start.x
+    const dz = wz - fcS1.start.z
+    const fcX = fcCos * dx - fcSin * dz
+    return fcX < fcSlabHalf - 0.45
+  }
+
+  // 百万大道自身铺装区（lx <= 19.4, lz ∈ [-47.2, 48.6]），严格避让防止 Z-fighting
+  const aveHalf = ave.length * 0.5
+  const inAvenuePaving = (lx, lz) => lx < 19.405 && lz >= -aveHalf - 0.05 && lz <= 48.65
+
+  // 校验某点是否位于禁区内（forStepPad=true 时收紧水池与图书馆外缘，确保 stepPad 不压线）
+  const isExcludedPoint = (wx, wz, lx, lz, forStepPad = false) => {
+    if (inAvenuePaving(lx, lz)) return true
+    if (beyondFlagCorridor(wx, wz)) return true
     if (inLibSteps(wx, wz)) return true
+
+    const wLimit = forStepPad ? d3 - 0.02 : waterVisualMargin
+    if (pointInPoly(wx, wz, ring2)) return true
+    if (polyClearance(wx, wz, poly) < wLimit) return true
+
+    const lLimit = forStepPad ? Math.max(libMargin, 0.12) : libMargin - 0.08
+    for (const ep of excludePolys) {
+      if (lLimit <= 0) {
+        if (pointInPoly(wx, wz, ep)) return true
+      } else if (polyClearance(wx, wz, ep) < lLimit) {
+        return true
+      }
+    }
+
     for (const r of excludeRects) {
       const rx0 = r.x0 ?? r.minX ?? -Infinity
       const rx1 = r.x1 ?? r.maxX ?? Infinity
@@ -858,7 +949,7 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
   const dxCell = (lpX1 - lpX0) / nx
   const dzCell = (lpZ1 - lpZ0) / nz
 
-  const validGrid = Array.from({ length: nz }, () => new Uint8Array(nx))
+  const fullGrid = Array.from({ length: nz }, () => new Uint8Array(nx))
   const plazaPos = []
   const plazaUv = []
   const plazaIdx = []
@@ -867,6 +958,28 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
   let vCursor = 0
 
   const toW = (lx, lz) => layout.localToWorld(lpOrigin.x, lpOrigin.z, lpRotY, lx, lz)
+
+  const pushPlazaQuad = (xa, xb, za, zb) => {
+    const p00 = toW(xa, za)
+    const p10 = toW(xb, za)
+    const p11 = toW(xb, zb)
+    const p01 = toW(xa, zb)
+    plazaPos.push(
+      p00.x, H(p00.x, p00.z) + plazaLift, p00.z,
+      p10.x, H(p10.x, p10.z) + plazaLift, p10.z,
+      p11.x, H(p11.x, p11.z) + plazaLift, p11.z,
+      p01.x, H(p01.x, p01.z) + plazaLift, p01.z
+    )
+    plazaUv.push(
+      (xa - lpX0) / 2.4, (za - lpZ0) / 2.4,
+      (xb - lpX0) / 2.4, (za - lpZ0) / 2.4,
+      (xb - lpX0) / 2.4, (zb - lpZ0) / 2.4,
+      (xa - lpX0) / 2.4, (zb - lpZ0) / 2.4
+    )
+    plazaIdx.push(vCursor, vCursor + 3, vCursor + 1, vCursor + 1, vCursor + 3, vCursor + 2)
+    vCursor += 4
+    return { p00, p10, p11, p01 }
+  }
 
   for (let j = 0; j < nz; j++) {
     const za = lpZ0 + j * dzCell
@@ -883,52 +996,77 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
       const p01 = toW(xa, zb)
       const pm = toW(xm, zm)
 
-      // 5 点全部通过排除规则才生成该石板单元，确保绝不侵入水池内部或图书馆勒脚
-      if (
-        isExcludedPoint(pm.x, pm.z, xm, zm) ||
-        isExcludedPoint(p00.x, p00.z, xa, za) ||
-        isExcludedPoint(p10.x, p10.z, xb, za) ||
-        isExcludedPoint(p11.x, p11.z, xb, zb) ||
-        isExcludedPoint(p01.x, p01.z, xa, zb)
-      ) {
+      const allFullValid =
+        !isExcludedPoint(pm.x, pm.z, xm, zm, true) &&
+        !isExcludedPoint(p00.x, p00.z, xa, za, true) &&
+        !isExcludedPoint(p10.x, p10.z, xb, za, true) &&
+        !isExcludedPoint(p11.x, p11.z, xb, zb, true) &&
+        !isExcludedPoint(p01.x, p01.z, xa, zb, true)
+
+      if (allFullValid) {
+        fullGrid[j][i] = 1
+        pushPlazaQuad(xa, xb, za, zb)
+
+        // R5 风格深灰石材横向分隔带（仅在东北主广场段布置，合批进 copingMat，零新增 draw call）
+        if (i % 6 === 2 && zm > 12) {
+          const liftA = plazaLift + 0.008
+          const q10x = p00.x + (p10.x - p00.x) * 0.35
+          const q10z = p00.z + (p10.z - p00.z) * 0.35
+          const q11x = p01.x + (p11.x - p01.x) * 0.35
+          const q11z = p01.z + (p11.z - p01.z) * 0.35
+          accentQ.quad(
+            [p00.x, H(p00.x, p00.z) + liftA, p00.z],
+            [q10x, H(q10x, q10z) + liftA, q10z],
+            [q11x, H(q11x, q11z) + liftA, q11z],
+            [p01.x, H(p01.x, p01.z) + liftA, p01.z],
+            [0, 1, 0]
+          )
+        }
         continue
       }
 
-      validGrid[j][i] = 1
-      const y00 = H(p00.x, p00.z) + plazaLift
-      const y10 = H(p10.x, p10.z) + plazaLift
-      const y11 = H(p11.x, p11.z) + plazaLift
-      const y01 = H(p01.x, p01.z) + plazaLift
-
-      plazaPos.push(p00.x, y00, p00.z, p10.x, y10, p10.z, p11.x, y11, p11.z, p01.x, y01, p01.z)
-      plazaUv.push(
-        (xa - lpX0) / 2.4,
-        (za - lpZ0) / 2.4,
-        (xb - lpX0) / 2.4,
-        (za - lpZ0) / 2.4,
-        (xb - lpX0) / 2.4,
-        (zb - lpZ0) / 2.4,
-        (xa - lpX0) / 2.4,
-        (zb - lpZ0) / 2.4
-      )
-      plazaIdx.push(vCursor, vCursor + 3, vCursor + 1, vCursor + 1, vCursor + 3, vCursor + 2)
-      vCursor += 4
-
-      // R5 风格深灰石材横向分隔带（每 6 格 12m 一道，合批进 copingMat，零新增 draw call）
-      if (i % 6 === 2) {
-        const liftA = plazaLift + 0.008
-        accentQ.quad(
-          [p00.x, H(p00.x, p00.z) + liftA, p00.z],
-          [p00.x + (p10.x - p00.x) * 0.35, H(p00.x + (p10.x - p00.x) * 0.35, p00.z + (p10.z - p00.z) * 0.35) + liftA, p00.z + (p10.z - p00.z) * 0.35],
-          [p01.x + (p11.x - p01.x) * 0.35, H(p01.x + (p11.x - p01.x) * 0.35, p01.z + (p11.z - p01.z) * 0.35) + liftA, p01.z + (p11.z - p01.z) * 0.35],
-          [p01.x, H(p01.x, p01.z) + liftA, p01.z],
-          [0, 1, 0]
-        )
+      // 边界格按 0.5m×0.5m 细分，彻底填满斜岸、图书馆西北夹缝与国旗走廊西南边角的残余绿草
+      let minSx = Infinity
+      let maxSx = -Infinity
+      let minSz = Infinity
+      let maxSz = -Infinity
+      let padHits = 0
+      const sdx = dxCell / SUB_DIV
+      const sdz = dzCell / SUB_DIV
+      for (let sj = 0; sj < SUB_DIV; sj++) {
+        const sza = za + sj * sdz
+        const szb = sza + sdz
+        const szm = (sza + szb) * 0.5
+        for (let si = 0; si < SUB_DIV; si++) {
+          const sxa = xa + si * sdx
+          const sxb = sxa + sdx
+          const sxm = (sxa + sxb) * 0.5
+          const sp = toW(sxm, szm)
+          if (isExcludedPoint(sp.x, sp.z, sxm, szm, false)) continue
+          pushPlazaQuad(sxa, sxb, sza, szb)
+          if (!isExcludedPoint(sp.x, sp.z, sxm, szm, true)) {
+            if (sxa < minSx) minSx = sxa
+            if (sxb > maxSx) maxSx = sxb
+            if (sza < minSz) minSz = sza
+            if (szb > maxSz) maxSz = szb
+            padHits++
+          }
+        }
+      }
+      if (padHits >= 2) {
+        const bmx = (minSx + maxSx) * 0.5
+        const bmz = (minSz + maxSz) * 0.5
+        const bMid = toW(bmx, bmz)
+        if (!isExcludedPoint(bMid.x, bMid.z, bmx, bmz, true)) {
+          stepPads.push(
+            layout.makeStepPad(bMid.x, bMid.z, (maxSx - minSx) * 0.5, (maxSz - minSz) * 0.5, lpRotY, H(bMid.x, bMid.z) + plazaLift)
+          )
+        }
       }
     }
   }
 
-  // 外露边缘补落地裙边（任意坡度下都不露缝）+ 逐块登记 4m×2m stepPads
+  // 外露边缘补落地裙边 + 主网格逐块登记 4m×2m stepPads
   const addSkirtSeg = (wa, wb) => {
     const ya = H(wa.x, wa.z)
     const yb = H(wb.x, wb.z)
@@ -950,24 +1088,22 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
     const zm = (za + zb) * 0.5
     let i = 0
     while (i < nx) {
-      if (!validGrid[j][i]) {
+      if (!fullGrid[j][i]) {
         i++
         continue
       }
-      // 暴露边补裙边
       const xa = lpX0 + i * dxCell
       const xb = lpX0 + (i + 1) * dxCell
-      if (j === 0 || !validGrid[j - 1][i]) addSkirtSeg(toW(xa, za), toW(xb, za))
-      if (j === nz - 1 || !validGrid[j + 1][i]) addSkirtSeg(toW(xb, zb), toW(xa, zb))
-      if (i === 0 || !validGrid[j][i - 1]) addSkirtSeg(toW(xa, zb), toW(xa, za))
-      if (i === nx - 1 || !validGrid[j][i + 1]) addSkirtSeg(toW(xb, za), toW(xb, zb))
+      if (j === 0) addSkirtSeg(toW(xa, za), toW(xb, za))
+      if (j === nz - 1) addSkirtSeg(toW(xb, zb), toW(xa, zb))
+      if (i === nx - 1) addSkirtSeg(toW(xb, za), toW(xb, zb))
 
-      // 优先合并相邻两格为 4m×2m stepPad；若为斜边孤格则保留 2m×2m，绝不越界
-      if (i + 1 < nx && validGrid[j][i + 1]) {
+      // 优先合并相邻两格为 4m×2m stepPad；孤格保留 2m×2m
+      if (i + 1 < nx && fullGrid[j][i + 1]) {
         const xb2 = lpX0 + (i + 2) * dxCell
-        if (j === 0 || !validGrid[j - 1][i + 1]) addSkirtSeg(toW(xb, za), toW(xb2, za))
-        if (j === nz - 1 || !validGrid[j + 1][i + 1]) addSkirtSeg(toW(xb2, zb), toW(xb, zb))
-        if (i + 1 === nx - 1 || !validGrid[j][i + 2]) addSkirtSeg(toW(xb2, za), toW(xb2, zb))
+        if (j === 0) addSkirtSeg(toW(xb, za), toW(xb2, za))
+        if (j === nz - 1) addSkirtSeg(toW(xb2, zb), toW(xb, zb))
+        if (i + 1 === nx - 1) addSkirtSeg(toW(xb2, za), toW(xb2, zb))
 
         const mid = toW((xa + xb2) * 0.5, zm)
         stepPads.push(layout.makeStepPad(mid.x, mid.z, dxCell, dzCell * 0.5, lpRotY, H(mid.x, mid.z) + plazaLift))
@@ -980,7 +1116,7 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
     }
   }
 
-  /* ---------- 6. 按材质合批输出（总计 6 个 Mesh / draw calls <= 10） ---------- */
+  /* ---------- 6. 按材质合批输出（总计 6 个 Mesh / draw calls <= 8） ---------- */
   const pebbleTroughGeo = pebbleQ.toGeometry()
   if (pebbleTroughGeo) pebbleGeos.push(pebbleTroughGeo)
   const pebbleMesh = layout.mergeMaterialGeos(pebbleGeos, pebbleMat, {
@@ -1044,6 +1180,7 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
     group,
     stepPads,
     colliders,
+    polyColliders,
     interactables: [],
     anchors: [],
     update
