@@ -257,8 +257,12 @@ async function loadRaw(def) {
       o.receiveShadow = true
       o.frustumCulled = false
       const old = Array.isArray(o.material) ? o.material[0] : o.material
-      if (old?.map) old.map.colorSpace = THREE.SRGBColorSpace
-      if (old) old.roughness = 0.72
+      const mat = old?.clone ? old.clone() : new THREE.MeshStandardMaterial({ color: 0xffffff })
+      if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace
+      // glTF PBR 导出的模型可能带着 metallic=1；在校园灯光下会渲染成纯黑。
+      mat.metalness = 0.02
+      mat.roughness = 0.72
+      o.material = mat
     }
   })
   return obj
@@ -270,8 +274,8 @@ export async function loadClassroomModel(id) {
   if (!def) return null
   const p = (async () => {
     const raw = await loadRaw(def)
-    // 原始模型 front = +X；转到游戏里 front = +Z
-    raw.rotation.y = -Math.PI / 2
+    // FBX 源文件 front = +X；GLB 已经按资产规范导出为 front = +Z。
+    raw.rotation.y = def.type === 'fbx' ? -Math.PI / 2 : 0
     raw.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(raw)
     const size = box.getSize(new THREE.Vector3())
