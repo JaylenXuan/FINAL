@@ -1114,7 +1114,7 @@ export function createDragon() {
     }
   }
 
-  new GLTFLoader().load('/models/player/player-dragon.glb', onDragonLoaded, undefined, (err) => {
+  new GLTFLoader().load('/models/player/player-dragon-filled.glb', onDragonLoaded, undefined, (err) => {
     console.warn('[player] supplied dragon load failed', err)
   })
 
