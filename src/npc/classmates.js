@@ -58,7 +58,7 @@ export class Classmates {
       if (cm) {
         if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
         cm.faceOffset = 0
-        model.position.set(0, 0, (cm.modelZ || 0) - 0.28 + (id === 'bullA' ? -0.30 : 0))
+        model.position.set(0, 0, (cm.modelZ || 0) - 0.28 + (id === 'bullA' ? -0.30 : 0) + (id === 'dino' ? -0.20 : 0))
         model.rotation.set(0, 0, 0)
         model.visible = true
         cm.object = model
@@ -164,7 +164,7 @@ export class Classmates {
       if (!proto) return
       cm.object = proto
       cm.faceOffset = 0
-      proto.position.set(0, 0, (cm.modelZ || 0) - 0.28 + (id === 'bullA' ? -0.30 : 0))
+      proto.position.set(0, 0, (cm.modelZ || 0) - 0.28 + (id === 'bullA' ? -0.30 : 0) + (id === 'dino' ? -0.20 : 0))
       proto.rotation.set(0, 0, 0)
       proto.visible = true
       cm.group.add(proto)
