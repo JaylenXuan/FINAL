@@ -57,7 +57,7 @@ export class Classmates {
       const cm = this.list.find((c) => c.character === id)
       if (cm) {
         if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
-        model.position.set(0, 0, 0)
+        model.position.set(0, 0, cm.modelZ || 0)
         model.rotation.set(0, 0, 0)
         model.visible = true
         cm.object = model
@@ -70,9 +70,10 @@ export class Classmates {
     const [ox, oy, oz] = this.origin
     // 每个教室固定三把椅子/三张桌子；具体坐哪三个形象由 _assignRoom 随机抽。
     const slots = [
-      { id: 'cm_slot_a', pos: [-3.2, 0, -0.45] },
-      { id: 'cm_slot_b', pos: [0, 0, -1.15] },
-      { id: 'cm_slot_c', pos: [3.2, 0, -0.45] }
+      { id: 'cm_slot_a', pos: [-3.2, 0, -0.45], modelZ: 0 },
+      { id: 'cm_slot_b', pos: [0, 0, -1.15], modelZ: 0 },
+      // 右前排的模型略向前，和桌沿有一点穿插；只把角色本体往后收 0.15m。
+      { id: 'cm_slot_c', pos: [3.2, 0, -0.45], modelZ: 0.15 }
     ]
     for (const d of slots) {
       const g = new THREE.Group()
@@ -159,7 +160,7 @@ export class Classmates {
       const proto = this.roster.get(id)
       if (!proto) return
       cm.object = proto
-      proto.position.set(0, 0, 0)
+      proto.position.set(0, 0, cm.modelZ || 0)
       proto.rotation.set(0, 0, 0)
       proto.visible = true
       cm.group.add(proto)
