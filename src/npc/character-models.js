@@ -142,21 +142,12 @@ function tintAndDetail(root, id, color, height) {
   const center0 = box0.getCenter(new THREE.Vector3())
   const base = new THREE.Color(color ?? 0xffffff)
   const white = new THREE.Color(0xfff7e4)
-  const irisColors = { dino: 0x4b8b45, capyA: 0x397a8f, bullA: 0x6b4b2a }
-  const iris = new THREE.Color(irisColors[id] ?? 0x4b8b45)
-  const pupil = new THREE.Color(0x2b2118)
   const bellyColor = new THREE.Color(0xffe6ad)
   const muzzleColor = new THREE.Color(
     id === 'bullA' ? 0xf2b7a4 : id === 'capyA' ? 0xe8a75b : 0xf5b04a
   )
   const hornColor = new THREE.Color(0x6c4a2f)
   const hoofColor = new THREE.Color(0x4f3422)
-  const eyeProfiles = {
-    dino: { y: 0.70, x: 0.105, rx: 0.065, ry: 0.050 },
-    capyA: { y: 0.68, x: 0.135, rx: 0.062, ry: 0.046 },
-    bullA: { y: 0.73, x: 0.085, rx: 0.060, ry: 0.044 }
-  }
-  const eyeProfile = eyeProfiles[id]
   const paint = new THREE.Color()
   root.updateMatrixWorld(true)
   root.traverse((mesh) => {
@@ -181,18 +172,7 @@ function tintAndDetail(root, id, color, height) {
           y < (id === 'capyA' ? 0.62 : 0.63) &&
           Math.abs(x) < 0.16
         ) paint.copy(muzzleColor)
-        if (eyeProfile) {
-          for (const side of [-1, 1]) {
-            const ex = (x - side * eyeProfile.x) / eyeProfile.rx
-            const ey = (y - eyeProfile.y) / eyeProfile.ry
-            const d = ex * ex + ey * ey
-            if (d < 1) {
-              paint.copy(white)
-              if (d < 0.32) paint.copy(iris)
-              if (d < 0.105) paint.copy(pupil)
-            }
-          }
-        }
+
       }
 
       if (id === 'bullA' && y > 0.80 && Math.abs(x) > 0.16) paint.copy(hornColor)
