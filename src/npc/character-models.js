@@ -257,17 +257,6 @@ export async function loadClassroomModel(id) {
     // 模型是站姿；抬高到接近椅面，让课桌挡住腿，读起来像坐在桌后。
     raw.position.y += 0.36
     root.add(raw)
-    // 奶龙 Tripo 模型缺了一侧手臂，补一对短手臂，避免单边空掉。
-    if (id === 'dino') {
-      const armMat = new THREE.MeshStandardMaterial({ color: 0xf3c23f, roughness: 0.8, metalness: 0 })
-      for (const sx of [-1, 1]) {
-        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.16, 4, 8), armMat)
-        arm.position.set(sx * 0.245, 0.18, 0.06)
-        arm.rotation.z = sx * 0.35
-        arm.castShadow = true
-        root.add(arm)
-      }
-    }
     const finalSize = def.type === 'fbx'
       ? tintAndDetail(root, id, def.color, def.height)
       : new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3())
