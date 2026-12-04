@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
  */
 const ASSETS = {
   grubB: { url: '/models/characters/naiwa-single.glb', type: 'glb', height: 1.02, color: null },
-  dino: { url: '/models/characters/nailong-new.glb?v=2', type: 'glb', height: 1.10, color: null, rotY: -Math.PI / 2 },
+  dino: { url: '/models/characters/nailong.fbx', type: 'fbx', height: 1.10, color: 0xf3c23f },
   capyA: { url: '/models/characters/hippo-new.glb', type: 'glb', height: 1.04, color: null },
   bullA: { url: '/models/characters/plush-new.glb', type: 'glb', height: 1.10, color: null },
   rooA: { url: '/models/characters/rabbit-clean.glb', type: 'glb', height: 0.96, color: null }
