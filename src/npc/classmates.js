@@ -57,7 +57,7 @@ export class Classmates {
       const cm = this.list.find((c) => c.character === id)
       if (cm) {
         if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
-        cm.faceOffset = (id === 'bullA' || id === 'rooA') ? Math.PI : 0
+        cm.faceOffset = 0
         model.position.set(0, 0, (cm.modelZ || 0) - 0.28 + (id === 'bullA' ? -0.30 : 0))
         model.rotation.set(0, 0, 0)
         model.visible = true
@@ -163,7 +163,7 @@ export class Classmates {
       const proto = this.roster.get(id)
       if (!proto) return
       cm.object = proto
-      cm.faceOffset = (id === 'bullA' || id === 'rooA') ? Math.PI : 0
+      cm.faceOffset = 0
       proto.position.set(0, 0, (cm.modelZ || 0) - 0.28 + (id === 'bullA' ? -0.30 : 0))
       proto.rotation.set(0, 0, 0)
       proto.visible = true
@@ -732,7 +732,7 @@ export class Classmates {
       }
       // 始终面向玩家：玩家走到哪里，三个同学就转到哪里
       cm.object.rotation.y =
-        Math.atan2(this.player.pos.x - cm.group.position.x, this.player.pos.z - cm.group.position.z) +
+        Math.atan2(camera.position.x - cm.group.position.x, camera.position.z - cm.group.position.z) +
         (cm.faceOffset || 0)
     }
   }
