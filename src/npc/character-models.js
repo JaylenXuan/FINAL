@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
  */
 const ASSETS = {
   grubB: { url: '/models/characters/naiwa-single.glb', type: 'glb', height: 1.02, color: null },
-  dino: { url: '/models/characters/nailong-new.glb', type: 'glb', height: 1.10, color: null },
+  dino: { url: '/models/characters/nailong-new.glb', type: 'glb', height: 1.10, color: null, rotY: -Math.PI / 2 },
   capyA: { url: '/models/characters/hippo-new.glb', type: 'glb', height: 1.04, color: null },
   bullA: { url: '/models/characters/plush-new.glb', type: 'glb', height: 1.10, color: null },
   rooA: { url: '/models/characters/rabbit-clean.glb', type: 'glb', height: 0.96, color: null }
@@ -241,7 +241,7 @@ export async function loadClassroomModel(id) {
   const p = (async () => {
     const raw = await loadRaw(def)
     // FBX 源文件 front = +X；GLB 已经按资产规范导出为 front = +Z。
-    raw.rotation.y = def.type === 'fbx' ? -Math.PI / 2 : 0
+    raw.rotation.y = def.rotY ?? (def.type === 'fbx' ? -Math.PI / 2 : 0)
     raw.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(raw)
     const size = box.getSize(new THREE.Vector3())
