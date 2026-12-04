@@ -38,6 +38,7 @@ import { createRadioSystem } from './systems/radio.js'
 import { createGtaJuice } from './systems/gta-juice.js'
 import { createAmbienceSystem } from './systems/ambience.js'
 import { createPostcardSystem } from './systems/postcard.js'
+import { createVendingSystem } from './systems/vending.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 const SKY = 0xd8ddd8 // 雾色，贴近天空地平线的暖灰
@@ -1864,6 +1865,40 @@ async function main() {
   // CUHKSZ 2026 毕业明信片合集（四景拍满自动弹出，也可在 2×2 纪念墙内随时合成导出高清 PNG）
   const postcard = !legacyOutdoor && useCampus ? createPostcardSystem({ audio, setHudHidden }) : null
 
+  // GTA 校园能量饮料自动贩卖机（Teaching B 右侧格栅前坪，避开灯柱对称木牌 + 室内走廊东端：按 E 买饮料瞬间回满体力 + 12 秒无限冲刺）
+  const tbDoorRotY = outdoorLayout.meshRotYForDir(outdoorLayout.N_NW.x, outdoorLayout.N_NW.z)
+  const tbVendPos = outdoorLayout.localToWorld(-220.0, -183.0, tbDoorRotY, 4.05, 0.82)
+  const vending =
+    !legacyOutdoor && useCampus
+      ? createVendingSystem({
+          scene,
+          world,
+          player,
+          audio,
+          ui,
+          heightAt,
+          spots: [
+            {
+              id: 'vending_tb_plaza',
+              label: 'Teaching B 广场紫金贩卖机',
+              zone: 'outdoor',
+              x: tbVendPos.x,
+              z: tbVendPos.z,
+              rotY: tbDoorRotY
+            },
+            {
+              id: 'vending_tb_corridor',
+              label: '教学楼 B 走廊贩卖机',
+              zone: 'corridor',
+              x: 4917.42,
+              y: 0,
+              z: 5000,
+              rotY: -Math.PI / 2
+            }
+          ]
+        })
+      : null
+
   // 校园紫金共享单车（3 辆停放点：靠近按 E 上车，骑行中按 Q 下车，按 B 车铃）
   bicycle =
     !legacyOutdoor && useCampus
@@ -1989,6 +2024,7 @@ async function main() {
           !characters.tryTalk() &&
           !classmates.tryTalk() &&
           !tryInteract() &&
+          !vending?.tryUse?.() &&
           !bicycle?.tryMount?.()
         ) {
           checkin?.tryTrigger()
@@ -2004,6 +2040,7 @@ async function main() {
         bicycle?.reset?.()
         bits.reset({ keepStars: false })
         gtaJuice?.reset?.()
+        vending?.reset?.()
         checkin?.reset()
         goTo(resetAnchorId)
       }
@@ -2093,6 +2130,7 @@ async function main() {
         })
       }
       radio?.update?.(dt)
+      vending?.update?.(simDt)
       ambience?.update?.(dt, {
         zone: player.zone,
         radioActive: Boolean(radio?.getCurrent?.() && radio.getCurrent().id !== 'off'),
@@ -2100,12 +2138,13 @@ async function main() {
         speed: bicycle?.isRiding?.() ? (bicycle.getSpeed?.() || 0) : (player.speed || 0)
       })
       ui.setSprint(player)
-      // 靠近 3D 角色 / 同学优先提示聊天，其次是门，再次是校园单车
+      // 靠近 3D 角色 / 同学优先提示聊天，其次是门，再次是贩卖机与校园单车
       if (!photoFrozen && state.is(S.PLAY) && !bits.questionOpen && !escape) {
         const talk = characters.promptText() || classmates.promptText()
         const near = findInteractable()
+        const vendPrompt = vending?.promptText?.() || ''
         const bikePrompt = bicycle?.promptText?.() || ''
-        ui.setPrompt(talk || (near ? near.label : '') || bikePrompt)
+        ui.setPrompt(talk || (near ? near.label : '') || vendPrompt || bikePrompt)
       } else {
         ui.setPrompt('')
       }
@@ -2270,6 +2309,7 @@ async function main() {
     radio,
     ambience,
     postcard,
+    vending,
     gtaJuice,
     bus
   }
