@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 /**
  * 玩家形象：紫罗兰小恶魔龙（按用户提供的手办照片还原）
@@ -925,6 +926,36 @@ export function createDragon() {
 
   // 手办比例 0.88：短粗腿 + 大脚掌，总高约 1.86m
   root.scale.setScalar(0.88)
+
+  // 用户提供的标准紫色恶魔龙模型；加载成功后替换掉程序化外形，
+  // 保留 root / bob / body 的移动、坡度、呼吸与倾斜驱动。
+  new GLTFLoader().load('/models/player/player-dragon.glb', (gltf) => {
+    const visual = gltf.scene
+    const size = new THREE.Box3().setFromObject(visual).getSize(new THREE.Vector3())
+    if (size.y < 0.001) return
+    // root.scale 0.88；让最终世界高度保持原来的约 1.86m。
+    visual.scale.setScalar((1.86 / 0.88) / size.y)
+    // Tripo 模型正面默认朝 +Z；玩家局部前方是 -Z。
+    visual.rotation.y = Math.PI
+    visual.position.y = -BODY_LIFT
+    visual.traverse((o) => {
+      if (!o.isMesh) return
+      o.castShadow = true
+      o.receiveShadow = true
+      const mat = o.material?.clone ? o.material.clone() : o.material
+      if (mat) {
+        if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace
+        mat.metalness = 0.02
+        mat.roughness = 0.78
+        o.material = mat
+      }
+    })
+    for (const child of body.children.slice()) child.visible = false
+    for (const leg of legs) leg.hip.visible = false
+    body.add(visual)
+  }, undefined, (err) => {
+    console.warn('[player] 外供恶魔龙模型加载失败，保留程序化模型', err)
+  })
 
   return {
     group: root,
