@@ -1109,6 +1109,11 @@ export function createDragon() {
       if (leg.hip.parent) leg.hip.parent.remove(leg.hip)
     }
     body.add(visual)
+    // 以包围盒最低点对齐脚底，兼容 Tripo 原点在模型中心。
+    visual.updateMatrixWorld(true)
+    const footBox = new THREE.Box3().setFromObject(visual)
+    const rootWorldY = root.getWorldPosition(new THREE.Vector3()).y
+    visual.position.y -= (footBox.min.y - rootWorldY) / (root.scale.y || 1)
     if (skinMesh && !(gltf.animations && gltf.animations.length)) {
       glbSkin = buildGlbFootSkin(skinMesh)
     }

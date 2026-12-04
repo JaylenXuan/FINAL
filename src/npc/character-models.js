@@ -10,9 +10,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
  */
 const ASSETS = {
   grubB: { url: '/models/characters/naiwa-single.glb', type: 'glb', height: 1.02, color: null },
-  dino: { url: '/models/characters/nailong.fbx', type: 'fbx', height: 1.10, color: 0xf5ad3f },
-  capyA: { url: '/models/characters/hippo.fbx', type: 'fbx', height: 1.04, color: 0xf1c64f },
-  bullA: { url: '/models/characters/plush.fbx', type: 'fbx', height: 1.10, color: 0xf2c64c, biggestOnly: true },
+  dino: { url: '/models/characters/nailong-new.glb', type: 'glb', height: 1.10, color: null },
+  capyA: { url: '/models/characters/hippo-new.glb', type: 'glb', height: 1.04, color: null },
+  bullA: { url: '/models/characters/plush-new.glb', type: 'glb', height: 1.10, color: null },
   rooA: { url: '/models/characters/rabbit-clean.glb', type: 'glb', height: 0.96, color: null }
 }
 
@@ -257,7 +257,9 @@ export async function loadClassroomModel(id) {
     // 模型是站姿；抬高到接近椅面，让课桌挡住腿，读起来像坐在桌后。
     raw.position.y += 0.36
     root.add(raw)
-    const finalSize = tintAndDetail(root, id, def.color, def.height)
+    const finalSize = def.type === 'fbx'
+      ? tintAndDetail(root, id, def.color, def.height)
+      : new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3())
     root.userData.characterId = id
     root.userData.size = finalSize
     return root
