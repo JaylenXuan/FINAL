@@ -46,8 +46,8 @@ export class Classmates {
   }
 
   async _loadSuppliedModels() {
-    for (const id of this.rosterIds) {
-      const model = await loadClassroomModel(id)
+    const loaded = await Promise.all(this.rosterIds.map(async (id) => [id, await loadClassroomModel(id)]))
+    for (const [id, model] of loaded) {
       if (!model) continue
       const old = this.roster.get(id)
       if (old && old.parent) old.parent.remove(old)
@@ -130,7 +130,7 @@ export class Classmates {
     if (!room) return
     // 5 组参考图（每组 2 张是同一个角色的 360° 视角）+ 大肥鱼，共 6 个角色。
     // 每间教室从这 6 个里随机抽 3 个。
-    const ids = [...this.rosterIds, 'whale']
+    const ids = [...this.rosterIds]
     for (let i = ids.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[ids[i], ids[j]] = [ids[j], ids[i]]
