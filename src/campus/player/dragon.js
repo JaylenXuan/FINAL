@@ -1052,7 +1052,11 @@ export function createDragon() {
         mat.transmission = 0
         mat.thickness = 0
         mat.side = THREE.FrontSide
-        if (mat.color) mat.color.setHex(0x6b4a8a)
+        if (mat.color) mat.color.setHex(0xffffff)
+        mat.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n          if (diffuseColor.r + diffuseColor.g + diffuseColor.b < 0.08) discard;')
+        }
+        mat.customProgramCacheKey = () => 'playerDragonDarkDiscard'
         o.material = mat
       }
     })
@@ -1069,6 +1073,10 @@ export function createDragon() {
       }
     }
   }
+
+  new GLTFLoader().load('/models/player/player-dragon.glb', onDragonLoaded, undefined, (err) => {
+    console.warn('[player] supplied dragon load failed', err)
+  })
 
   return {
     group: root,
