@@ -83,6 +83,8 @@ export class Classmates {
       this.scene.add(g)
       const cm = { ...d, name: '', line: 'CM_1', lines: ['CM_1'], baseRotY: null, faceOffset: 0, group: g, object: null, baseY: oy + d.pos[1], chair: null }
       cm.chair = this._chair()
+      // 外供模型比原来的立牌厚，椅子整体后移，避免手臂/身体插进靠背
+      cm.chair.position.z = -0.30
       g.add(cm.chair)
       cm.desk = this._desk()
       g.add(cm.desk)
