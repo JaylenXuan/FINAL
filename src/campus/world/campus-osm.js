@@ -19,7 +19,7 @@ import {
   UV_V,
   interiorFloorTexture
 } from './facade.js'
-import { initTerrain, addFlatSpot, heightAt, dropGeometry, bakeGround } from './terrain.js'
+import { initTerrain, addFlatSpot, addFlatPoly, heightAt, dropGeometry, bakeGround } from './terrain.js'
 
 /**
  * 校园层（真实轮廓版）：读 campus-osm.json（由 tools/osm-extract.mjs 从 OSM 省包切出）
@@ -557,14 +557,16 @@ export function buildCampusOSM(data, scene, options = {}) {
     const [wcx, wcz] = centroid(w.polygon)
     let rMax = 0
     for (const [px, pz] of w.polygon) rMax = Math.max(rMax, Math.hypot(px - wcx, pz - wcz))
-    waterPlanes.push({ poly: w.polygon, cx: wcx, cz: wcz, r: rMax, level: heightAt(wcx, wcz) })
+    waterPlanes.push({ id: w.id || '', poly: w.polygon, cx: wcx, cz: wcz, r: rMax, level: heightAt(wcx, wcz) })
   }
-  // 水池：中小型镜面池（如 w732726579）收缩压平缓冲到 +6m、浅压 14cm，避免把周围 70m 内的道路广场挖塌；
-  // 大水库仍保持原有平滑缓冲。
+  // 水池：中小型狭长镜面池（如 95m 长的 w732726579）改用多边形精确压平 addFlatPoly，
+  // 确保池内 100% 露出水面不被斜坡绿草活埋，同时边界外 10m 平滑过渡不挖塌百万大道；大水库保留圆盘平滑缓冲。
   for (const w of waterPlanes) {
-    const isMirrorPool = w.r < 60
+    // w732726579 狭长 95m，外接半径约 61.8m，必须显式走 addFlatPoly 避免东北半段被斜坡绿草活埋
+    const isMirrorPool = w.id === 'w732726579' || w.r < 90
     w.surface = w.level - (isMirrorPool ? 0.14 : 0.32)
-    addFlatSpot(w.cx, w.cz, w.r + (isMirrorPool ? 6 : 26), w.surface - (isMirrorPool ? 0.04 : 0.05))
+    if (isMirrorPool) addFlatPoly(w.poly, 12, w.surface - 0.45)
+    else addFlatSpot(w.cx, w.cz, w.r + 26, w.surface - 0.05)
   }
   // 运动场要平：跑道建在坡上会变成滑梯
   const pitchLevels = new Map()
@@ -785,10 +787,16 @@ export function buildCampusOSM(data, scene, options = {}) {
   }
 
   /* ---------- 水体 + 石岸（所有水面合成 3 个 mesh） ---------- */
+  const skipWaterSet = new Set(options.skipWaterIds || [])
+  let mirrorPoolMeta = null
   const rimGeos = []
   const shallowGeos = []
   const deepGeos = []
   for (const w of waterPlanes) {
+    if (w.id === 'w732726579' || (!mirrorPoolMeta && w.r < 60 && w.cx > -360 && w.cx < -250 && w.cz > -210 && w.cz < -100)) {
+      mirrorPoolMeta = { id: w.id || 'w732726579', poly: w.poly, surface: w.surface, cx: w.cx, cz: w.cz }
+    }
+    if (skipWaterSet.has(w.id)) continue
     const [cx, cz] = [w.cx, w.cz]
     // 石岸：按形心整体放大 3%，不要「每个顶点沿法线外推 1.6m」——
     // 凹多边形那样外推会自交，earcut 三角化后会吐出几条横跨整个池子的薄片，
@@ -856,19 +864,19 @@ export function buildCampusOSM(data, scene, options = {}) {
     const width = Math.max(2.2, r.width * 1.45)
     if (r.width >= 5) {
       if (r.width >= 6.5) {
-        const walk = ribbonGeometry(r.path, width + 4.2, 0.03, 4)
+        const walk = ribbonGeometry(r.path, width + 4.2, 0.035, 4)
         if (walk) walkGeos.push(walk)
       }
-      const g = ribbonGeometry(r.path, width, 0.05, 9)
+      const g = ribbonGeometry(r.path, width, 0.075, 9)
       if (g) {
         roadGeos.push(g)
         roadCount++
       }
     } else {
-      // 步道加一圈 0.3m 的混凝土路缘：没有这条边，沥青就像直接刷在草地上
-      const edge = ribbonGeometry(r.path, width + 0.6, 0.035, 3)
+      // 步道加一圈 0.3m 的混凝土路缘：高度低于沥青 2.5cm 且深度偏移弱于沥青，远近都不会反超吞掉深灰路面
+      const edge = ribbonGeometry(r.path, width + 0.6, 0.04, 3)
       if (edge) curbGeos.push(edge)
-      const g = ribbonGeometry(r.path, width, 0.045, 6)
+      const g = ribbonGeometry(r.path, width, 0.065, 6)
       if (g) {
         pathGeos.push(g)
         roadCount++
@@ -880,10 +888,22 @@ export function buildCampusOSM(data, scene, options = {}) {
   const walkTex = paving.clone()
   walkTex.needsUpdate = true
   walkTex.repeat.set(5, 1)
+  const pathAsphaltTex = asphaltTexture(false)
+  const roadAsphaltTex = asphaltTexture(true)
   if (walkGeos.length) {
     const m = new THREE.Mesh(
       mergeGeometries(walkGeos),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: walkTex, roughness: 0.95, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -1 })
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: walkTex,
+        bumpMap: walkTex,
+        bumpScale: 0.014,
+        roughness: 0.94,
+        envMapIntensity: 0.3,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+      })
     )
     m.receiveShadow = true
     m.name = 'osm_sidewalk'
@@ -892,7 +912,17 @@ export function buildCampusOSM(data, scene, options = {}) {
   if (pathGeos.length) {
     const m = new THREE.Mesh(
       mergeGeometries(pathGeos),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: asphaltTexture(false), roughness: 0.98 })
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: pathAsphaltTex,
+        bumpMap: pathAsphaltTex,
+        bumpScale: 0.015,
+        roughness: 0.95,
+        envMapIntensity: 0.28,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3
+      })
     )
     m.receiveShadow = true
     m.name = 'osm_paths'
@@ -904,9 +934,10 @@ export function buildCampusOSM(data, scene, options = {}) {
       new THREE.MeshStandardMaterial({
         color: 0xc6c0b1,
         roughness: 0.96,
-        envMapIntensity: 0.2,
+        envMapIntensity: 0.22,
         polygonOffset: true,
-        polygonOffsetFactor: -1
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
       })
     )
     m.receiveShadow = true
@@ -916,7 +947,17 @@ export function buildCampusOSM(data, scene, options = {}) {
   if (roadGeos.length) {
     const road = new THREE.Mesh(
       mergeGeometries(roadGeos),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: asphaltTexture(true), roughness: 0.92, envMapIntensity: 0.25 })
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: roadAsphaltTex,
+        bumpMap: roadAsphaltTex,
+        bumpScale: 0.018,
+        roughness: 0.9,
+        envMapIntensity: 0.3,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4
+      })
     )
     road.receiveShadow = true
     road.name = 'osm_roads'
@@ -2207,6 +2248,7 @@ export function buildCampusOSM(data, scene, options = {}) {
     roomCameras,
     roads: view.roads,
     stepPads,
+    mirrorPoolMeta,
     districts: [],
     campusStats: stats
   }

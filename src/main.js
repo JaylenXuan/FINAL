@@ -5,6 +5,7 @@ import { GameState, S } from './core/state.js'
 import { Director } from './core/director.js'
 import { buildWorld } from './world/builder.js'
 import { createLandmarks } from './world/landmarks.js'
+import { dressTeachingBInterior } from './world/classroom-dress.js'
 import { buildCampus } from './campus/world/campus.js'
 import { buildCampusOSM } from './campus/world/campus-osm.js'
 import { createSky } from './campus/world/sky.js'
@@ -31,6 +32,7 @@ import { createDust } from './campus/fx/dust.js'
 import { createMinimap } from './ui/minimap.js'
 import { Classmates } from './npc/classmates.js'
 import { CampusCharacters } from './npc/campus-characters.js'
+import { createCheckinSystem } from './systems/checkin.js'
 
 const SKY = 0xd8ddd8 // 雾色，贴近天空地平线的暖灰
 
@@ -184,7 +186,7 @@ async function main() {
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.98
+  renderer.toneMappingExposure = 1.05
   // r169 会在阴影 pass 之后、主场景之前自动 reset，导致 stats 漏掉阴影绘制；
   // 关掉自动 reset，在每帧 render 前手动 reset，统计才是完整一帧
   renderer.info.autoReset = false
@@ -203,22 +205,25 @@ async function main() {
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(SKY)
+  // 室外柔和午后大气雾（进教室/走廊自动关闭），拉开建筑纵深与远山空气透视
+  const outdoorFog = useCampus ? new THREE.FogExp2(0xd8e4f0, 0.00105) : null
+  scene.fog = outdoorFog
 
   // 天空穹顶 + 云 + 由穹顶烘出的环境贴图：玻璃、水面、金属都能反射天光
   const sky = createSky(scene, renderer)
   if (sky.envMap) {
     scene.environment = sky.envMap
-    scene.environmentIntensity = 0.42
+    scene.environmentIntensity = 0.72
   }
 
   const camera = new THREE.PerspectiveCamera(useCampus ? 58 : 50, window.innerWidth / window.innerHeight, 0.25, 4200)
 
-  // 午后偏暖的阳光：方向与天空里的太阳一致，影子才会跟光晕对得上
-  const hemi = new THREE.HemisphereLight(0xc9ddf2, 0x7a7a66, 0.32)
+  // 午后偏暖的阳光 + 蓝天暖地天光反差：方向与天空里的太阳一致，影子才会跟光晕对得上
+  const hemi = new THREE.HemisphereLight(0xc2dcf5, 0x7c7666, 0.44)
   scene.add(hemi)
   // 室内靠方向光进不来（天花板挡住），补一盏弱环境光，正式布光归 A
-  scene.add(new THREE.AmbientLight(0xffffff, 0.04))
-  const sun = new THREE.DirectionalLight(0xffe0b6, 2.35)
+  scene.add(new THREE.AmbientLight(0xffffff, 0.06))
+  const sun = new THREE.DirectionalLight(0xffe1b8, 2.55)
   const SUN_DIST = useCampus ? 260 : 40
   const SUN_OFFSET = sky.sunDir.clone().multiplyScalar(SUN_DIST)
   sun.position.copy(SUN_OFFSET)
@@ -249,6 +254,7 @@ async function main() {
   let classroomZone = 'classroom'
   let classroomData = null
   let classEntrance = null
+  let outdoorCoreUpdate = null
 
   const legacyOutdoor = params.get('legacyOutdoor') === '1'
 
@@ -264,10 +270,11 @@ async function main() {
             hideAnchorSigns: ['a_library']
           }
         : {
-            // outdoor-core v2：清除核心区（百万大道/图书馆台阶/国旗走廊水池广场/TB前坪）OSM 随机树，关掉凹楼越界室内梁与乱拉连桥
+            // outdoor-core v2：清除核心区（百万大道/图书馆台阶/国旗走廊水池广场/TB前坪）OSM 随机树，关掉凹楼越界室内梁与乱拉连桥，并移交 95m 镜面水池给 mirror-pool.js
             excludeTreePolys: outdoorLayout.LANDMARKS.OSM_CLEANUP.excludeTreePolys,
             hideAnchorSigns: outdoorLayout.LANDMARKS.OSM_CLEANUP.hideAnchorSigns,
             skipAutoEntranceIds: outdoorLayout.LANDMARKS.OSM_CLEANUP.skipAutoEntranceIds,
+            skipWaterIds: [outdoorLayout.LANDMARKS.MIRROR_POOL.osmId],
             disableOsmInteriors: true,
             disableAutoBridges: true
           }
@@ -285,8 +292,9 @@ async function main() {
   const landmarkObjects = landmarkData ? createLandmarks(scene, landmarkData) : []
 
   if (!legacyOutdoor) {
-    const outdoorCore = buildOutdoorCore(scene, world, { heightAt })
+    const outdoorCore = buildOutdoorCore(scene, world, { heightAt, demoSafe })
     if (outdoorCore.entranceAnchor) classEntrance = outdoorCore.entranceAnchor
+    if (typeof outdoorCore.update === 'function') outdoorCoreUpdate = outdoorCore.update
     // 更新图书馆传送锚点到东北 45° 真入口前广场（不再落在旧东南凹院）
     const lib = outdoorLayout.LANDMARKS.LIBRARY_GATE
     const libPrev = world.anchors.get('a_library')
@@ -545,6 +553,14 @@ async function main() {
     })
     classroomData = { rooms: roomDefs.map((r) => r.room) }
     const classWorld = buildWorld(classroomData, scene, { outdoor: false })
+    if (!legacyOutdoor) {
+      dressTeachingBInterior(scene, {
+        roomDefs,
+        corridorOrigin: { x: siteX, y: siteY, z: CORR_Z },
+        corridorDim: { w: CORR_W, d: CORR_D, h: CORR_H },
+        layout: outdoorLayout
+      })
+    }
     for (const def of roomDefs) {
       const zone = classWorld.zones[def.theme.id]
       if (!zone) continue
@@ -1553,13 +1569,14 @@ async function main() {
 
   function tryInteract() {
     const it = findInteractable()
-    if (!it) return
+    if (!it) return false
     if (state.is(S.PLAY) && bits.getPhase('phone_walk') === 'chase' && player.zone === 'outdoor') {
       startDoorEscape(it)
-      return
+      return true
     }
     audio.select()
     goTo(it.anchorId)
+    return true
   }
 
   /* ---------- 玩家动作 → 音效 / 灰尘 / 震屏 ---------- */
@@ -1767,6 +1784,26 @@ async function main() {
   // R 复位回「当前世界的出生点」：旧切片是广场，校园是校园中心
   const resetAnchorId = classEntrance?.id || (useCampus ? world.anchorList[0].id : 'a_plaza')
 
+  // 4 处室外核心地标「按 E 打卡拍照」轻交互（不抢门/同学 E 键，按需渲染抓取实时 WebGL 拍立得快照）
+  const checkin =
+    !legacyOutdoor && useCampus
+      ? createCheckinSystem({
+          spots: outdoorLayout.LANDMARKS.CHECKINS,
+          player,
+          ui,
+          audio,
+          captureFrame: () => {
+            renderer.render(scene, camera)
+            return renderer.domElement.toDataURL('image/jpeg', 0.72)
+          },
+          hasBlockingPrompt: () =>
+            !state.is(S.PLAY) ||
+            bits.questionOpen ||
+            !!escape ||
+            !!(characters.promptText() || classmates.promptText() || findInteractable())
+        })
+      : null
+
   function readKeys() {
     if (state.is(S.PLAY)) {
       // 答题面板开着的时候，1-3 属于选项，不是传送
@@ -1777,11 +1814,12 @@ async function main() {
         audio.select()
       }
       if (input.once('KeyE')) {
-        if (!characters.tryTalk() && !classmates.tryTalk()) tryInteract()
+        if (!characters.tryTalk() && !classmates.tryTalk() && !tryInteract()) checkin?.tryTrigger()
       }
       if (input.once('KeyF')) bits.force(player.zone === classroomZone ? 'class_sleep' : 'phone_walk')
       if (input.once('KeyR')) {
         bits.reset({ keepStars: false })
+        checkin?.reset()
         goTo(resetAnchorId)
       }
       const i = DIGITS.findIndex((c) => input.once(c))
@@ -1852,6 +1890,7 @@ async function main() {
       } else {
         ui.setPrompt('')
       }
+      checkin?.update(dt)
       director.update(dt)
       ui.update(dt)
       input.endFrame()
@@ -1887,6 +1926,8 @@ async function main() {
         )
         camera.lookAt(player.pos.x, player.pos.y + 0.95, player.pos.z)
       }
+      if (outdoorCoreUpdate && player.zone === 'outdoor') outdoorCoreUpdate(realDt)
+      scene.fog = player.zone === 'outdoor' ? outdoorFog : null
       renderer.info.reset()
       renderer.render(scene, camera)
 

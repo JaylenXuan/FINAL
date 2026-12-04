@@ -1,13 +1,13 @@
 # QA 2 分钟提纲
 
-> 7 个基础问题按评委提问选答，每个 20 秒左右；另备 2 个加分技术亮点，在追问或自由提问时使用。用英文答，回答里只放能验证的事实；不会的就承认，别编。
+> 7 个基础问题按评委提问选答，每个 20 秒左右；另备 5 个加分技术亮点，在追问或自由提问时使用。用英文答，回答里只放能验证的事实；不会的就承认，别编。
 > 演示脚本见 `DEMO-SCRIPT.md`。
 
 ## 1. 这是什么？
 
-> It's a browser-based 3D campus sandbox. You play as a dragon, walk into Teaching B, attend a class, get caught by the principal if you walk with your phone, and respawn from a GTA-style map.
+> It's a browser-based 3D campus sandbox. You play as a dragon, photograph four campus landmarks, walk into Teaching B, attend a class, get caught by the principal if you walk with your phone, and respawn from a GTA-style map.
 >
-> 中文要点：浏览器 3D 校园沙盒；龙主角；上课/手机/追逐/死亡选点四个循环。
+> 中文要点：浏览器 3D 校园沙盒；龙主角；四景拍照、上课、手机追逐、死亡选点形成完整循环。
 
 ## 2. 校园是怎么做的？
 
@@ -17,16 +17,16 @@
 
 ## 3. 为什么是游戏，不是工具？
 
-> The goal is to make campus rules playable. Walking with your phone, roll call, being caught — these are the rules students already know. A game lets people feel them instead of reading them.
+> The goal is to make campus rules and places playable. Landmark photography, walking with your phone, roll call and being caught are things students already understand. A game lets people experience them instead of reading about them.
 >
-> 中文要点：把校园规则变成可玩的循环；不读说明，直接体验。
+> 中文要点：把校园规则和地标变成可玩的循环；不读说明，直接体验。
 
 ## 4. AI 用了多少？
 
 > AI wrote most of the code and the procedural texture generators. We decided the scope, cut features, tuned values and tested everything. The AI usage log in `docs/AI-LOG.md` records what was accepted and what was rejected.
 >
 > 中文要点：AI 写代码和程序化贴图；人做取舍、调参、验收；日志可查。
-> 不要说“全是 AI 做的”，也不要說“没用 AI”。
+> 不要说“全是 AI 做的”，也不要说“没用 AI”。
 
 ## 5. 最难的技术部分？
 
@@ -36,9 +36,9 @@
 
 ## 6. 怎么测试的？
 
-> Three layers: a data validator for anchors, doors and lines; 11 automated bit tests for the state machine and death rules plus an outdoor-core spatial clearance check; and manual playtests on the demo route. The test log is in `docs/test-log.md`.
+> Three layers: a data validator for anchors, doors and lines; 11 automated bit tests for the state machine and death rules plus an outdoor-core spatial clearance check; and manual playtests on the demo route, including all four photo check-ins and both chase outcomes.
 >
-> 中文要点：数据体检 + 11 组自动状态机测试与室外空间净距校验 + 人工试玩；记录在 test-log。
+> 中文要点：数据体检 + 11 组自动状态机测试与室外空间净距校验 + 人工试玩；人工路线新增四次打卡序号、双段追逐结果核对，记录在 test-log。
 
 ## 7. 如果还有时间？
 
@@ -57,6 +57,24 @@
 > We batch static geometry by material, bake the terrain into a single height source, and split long roads into segments no longer than six meters. Together, these changes reduced outdoor draw calls from over 800 to under 200, keeping the scene smooth at 2K resolution while preventing long roads from floating above or sinking into the terrain.
 >
 > 中文要点：**几何合批**把同材质静态几何合成少数 Mesh，直接减少渲染提交次数；**地形烘焙**让画面里的地面与角色、道具的高度采样使用同一份数据；**6m 路段细分**把长道路拆成不超过 6m 的小段，避免一条直路面横跨凹地或水池压平区。三项共同让室外 Draw Calls 从 **800+ 降到 200 以内**，并保证 **2K 高分辨率下流畅运行**与道路贴地。数字可用 `?stats=1` 复测；正式演示仍使用无参数的干净地址。
+
+## 10. 加分亮点③：95m 镜面水池为什么不会斜、不会被地形吞掉？
+
+> The 95-meter mirror pool keeps its real OSM shoreline. We flatten the terrain with the water polygon instead of a circular brush, then render a planar reflection so the L-shaped flag corridor and its Welcome banner appear in the water in real time.
+>
+> 中文要点：水池对应 OSM `w732726579`，全长约 **95m**。狭池不能用大圆盘刷地形，否则端头会衰减、周边道路会被挖塌；`campus-osm.js` 对这类水池调用 `addFlatPoly`，按真实多边形精确压平，并在边界外约 **10m** 平滑过渡。水面保持同一高度，再由实时镜面反射通道把 L 形国旗走廊与紫色 `Welcome` 横幅倒映进水里。演示时让走廊、横幅和倒影同时入镜，才能把这个点讲实。
+
+## 11. 加分亮点④：拍立得打卡是贴图动画还是真实截图？
+
+> Each check-in captures the current WebGL frame as a JPEG data URL and places that exact image on a locally rendered Polaroid card. The shutter sound is synthesized with WebAudio oscillators and a short noise envelope, so neither the photo nor the sound needs a network asset.
+>
+> 中文要点：不是提前摆好的四张宣传图。每次按 `E`，`src/systems/checkin.js` 调用 `captureFrame()` 读取**当前 WebGL 画面的 JPEG dataURL**，卡片同时写入地点标题、坐标戳和 `x/4` 序号；右上徽章从 `0/4` 更新到金色 `4/4 ✓`。快门声由振荡器与短噪声包络即时合成，截图和音频都不发网络请求。打卡只在 `outdoor` 且无其他阻挡提示时消费 `E`，不会抢门、教室或 NPC 的交互。
+
+## 12. 加分亮点⑤：翻新室内具体多了什么？
+
+> The renovated corridor adds posters, window views and clear 01–08 door plates. Room 01 now combines a large AIE1101 projection screen, our teammates' 3D classmate models and the existing roll-call interaction, so the interior has both visual detail and a playable purpose.
+>
+> 中文要点：翻新不是只换墙色。走廊有海报、窗景与连续的 **01–08** 门牌，01 班有 **AIE1101 投影大屏**和队友制作的 **3D 同学模型**，再接上课点名答题，形成「看见细节 → 参与互动 → 答对出楼」的短闭环。正式演示只深演 01 班，其余七间不逐间展开。
 
 ## 回答原则
 

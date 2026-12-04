@@ -241,6 +241,73 @@ export const LANDMARKS = Object.freeze({
     Object.freeze({ id: 'td', x: -318.5, z: -76.3, rotY: meshRotYForDir(N_NW.x, N_NW.z) })
   ]),
 
+  // 95m 全长镜面水池与图书馆前连片花岗岩广场（基于 OSM w732726579 实测轴网范围）
+  MIRROR_POOL: Object.freeze({
+    osmId: 'w732726579',
+    // 水中白色双峰雕塑小台（百万大道局部 lx=36, lz=12，位于宽阔北中段水面中央）
+    sculpture: Object.freeze(localToWorld(-270.2, -152.4, meshRotYForDir(U_NE.x, U_NE.z), 36.0, 12.0)),
+    // 图书馆 45° 台阶前硬质花岗岩广场（大道局部坐标，覆盖水池东北岸至图书馆台阶脚的空绿带，构图需排除水池与图书馆多边形）
+    libPlaza: Object.freeze({
+      lx0: 19.2,
+      lx1: 76.0,
+      lz0: 11.5,
+      lz1: 50.0,
+      lift: 0.055
+    })
+  }),
+
+  // 图 2 百万大道东北尽头三层补景（行政楼与教学楼 A/B 之间空旷地平线收口）
+  HORIZON_NE: Object.freeze({
+    // 近景：大道东北广场外延过渡平台 + 灌木绿篱
+    plazaExt: Object.freeze({ lx0: -16.0, lx1: 21.5, lz0: 48.2, lz1: 66.0, lift: 0.055 }),
+    // 中景：东北端道路两侧与背景树冠墙（岭南乔木 + 棕榈）
+    treeBand: Object.freeze({ lx0: -24.0, lx1: 28.0, lz0: 66.0, lz1: 126.0 }),
+    // 远景：神仙岭连绵青山剪影 + 龙岗城市天际线远景环
+    mountainArc: Object.freeze({
+      centerX: -270.2,
+      centerZ: -152.4,
+      minR: 540,
+      maxR: 860,
+      ridgeHeightMin: 48,
+      ridgeHeightMax: 128
+    })
+  }),
+
+  // 4 处室外核心地标「按 E 打卡拍照」触发点（与 TB 门交互点保持安全距离，绝不抢进门 E 键）
+  CHECKINS: Object.freeze([
+    Object.freeze({
+      id: 'tb_plaque',
+      title: '走路不看手机',
+      subtitle: 'Teaching B 西门经典木牌',
+      ...localToWorld(-220.0, -183.0, meshRotYForDir(N_NW.x, N_NW.z), -4.8, 4.6),
+      radius: 3.4
+    }),
+    Object.freeze({
+      id: 'sign_2026',
+      title: '2026 I♥CUHKSZ',
+      subtitle: '百万大道回纹花岗岩主广场',
+      x: -242.0,
+      z: -183.8,
+      radius: 5.0
+    }),
+    Object.freeze({
+      id: 'library_top',
+      title: '大学图书馆 45° 入口',
+      subtitle: '十八级台阶与弧形橙窗悬挑',
+      x: -311.5,
+      z: -211.5,
+      radius: 4.8
+    }),
+    Object.freeze({
+      id: 'flag_welcome',
+      title: '镜面水池与国旗走廊',
+      subtitle: 'Welcome 紫幅与湖面实时倒影',
+      x: -318.0,
+      z: -124.0,
+      radius: 6.5
+    })
+  ]),
+
   // 核心区 OSM 清理配置（供 campus-osm.js 读取，避免乱长通用雨棚/室内梁/野树）
   OSM_CLEANUP: Object.freeze({
     // 百万大道核心草坪/广场内不再随机散落 OSM 树（由 million-avenue.js 精确排布）

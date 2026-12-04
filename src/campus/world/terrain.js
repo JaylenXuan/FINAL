@@ -11,15 +11,66 @@
 let active = false
 /** 需要「压平」的地方：运动场、水面。避免水塘长在斜坡上、跑道变成滑坡 */
 let flats = []
+/** 多边形精确压平（用于狭长/异形镜面水池，避免圆盘压平在端头衰减活埋水面或挖塌周边道路） */
+let flatPolys = []
 
 export function initTerrain() {
   active = true
   flats = []
+  flatPolys = []
 }
 
 /** 把一个圆盘区域压平到 height（边缘平滑过渡，不会有一圈硬边） */
 export function addFlatSpot(x, z, r, h) {
   flats.push({ x, z, r, h })
+}
+
+/** 把任意多边形内部 100% 压平到 h，边界外 pad 米内 smoothstep 平滑回落到自然地形 */
+export function addFlatPoly(poly, pad, h) {
+  if (!poly || poly.length < 3) return
+  let minX = Infinity
+  let maxX = -Infinity
+  let minZ = Infinity
+  let maxZ = -Infinity
+  for (const [px, pz] of poly) {
+    if (px < minX) minX = px
+    if (px > maxX) maxX = px
+    if (pz < minZ) minZ = pz
+    if (pz > maxZ) maxZ = pz
+  }
+  flatPolys.push({ poly, pad: Math.max(0.5, pad), h, minX, maxX, minZ, maxZ })
+}
+
+function pointInFlatPoly(x, z, poly) {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0]
+    const zi = poly[i][1]
+    const xj = poly[j][0]
+    const zj = poly[j][1]
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
+}
+
+function distToPolyEdges(x, z, poly) {
+  let minD2 = Infinity
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const ax = poly[j][0]
+    const az = poly[j][1]
+    const bx = poly[i][0]
+    const bz = poly[i][1]
+    const abx = bx - ax
+    const abz = bz - az
+    const len2 = abx * abx + abz * abz
+    let t = 0
+    if (len2 > 1e-8) t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / len2))
+    const dx = x - (ax + abx * t)
+    const dz = z - (az + abz * t)
+    const d2 = dx * dx + dz * dz
+    if (d2 < minD2) minD2 = d2
+  }
+  return Math.sqrt(minD2)
 }
 
 export function terrainActive() {
@@ -91,6 +142,19 @@ export function heightAt(x, z) {
     if (d >= f.r) continue
     const t = d / f.r
     const k = t * t * (3 - 2 * t) // smoothstep：中心 0 → 边缘 1
+    h = f.h * (1 - k) + h * k
+  }
+  for (let i = 0; i < flatPolys.length; i++) {
+    const f = flatPolys[i]
+    if (x < f.minX - f.pad || x > f.maxX + f.pad || z < f.minZ - f.pad || z > f.maxZ + f.pad) continue
+    if (pointInFlatPoly(x, z, f.poly)) {
+      h = f.h
+      continue
+    }
+    const d = distToPolyEdges(x, z, f.poly)
+    if (d >= f.pad) continue
+    const t = d / f.pad
+    const k = t * t * (3 - 2 * t)
     h = f.h * (1 - k) + h * k
   }
   return h
