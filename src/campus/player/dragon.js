@@ -860,6 +860,20 @@ export function createDragon() {
     const pos = skinMesh.geometry?.attributes?.position
     if (!pos) return null
     const src = pos.array
+    let minY = Infinity
+    let maxY = -Infinity
+    for (let i = 0; i < pos.count; i++) {
+      const y = src[i * 3 + 1]
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+    }
+    const h = maxY - minY
+    if (!(h > 0.05)) return null
+    // 新版 player-dragon-filled.glb 原点居中（Y 约 -0.43..+0.43），
+    // 正面朝 +X，左右沿 Z 轴（-Z 为左、+Z 为右），底部 22% 为双脚。
+    const hipY = minY + h * 0.22
+    const hipX = 0.03
+    const fadeH = h * 0.14
     const idxs = []
     const ox = []
     const oy = []
@@ -870,21 +884,23 @@ export function createDragon() {
       const x = src[i * 3]
       const y = src[i * 3 + 1]
       const z = src[i * 3 + 2]
-      // 保留队友最新的脚部包络参数，加载时一次性预筛，避免每帧遍历 4.5 万全量顶点
-      if (!(y < 0.16 && Math.abs(x) < 0.24 && Math.abs(z) < 0.32)) continue
-      const sideMask = Math.min(1, Math.abs(x) / 0.08)
-      const weight = Math.min(1, (0.16 - y) / 0.12) * sideMask
+      // 只抓底部双脚，避开后方尾巴（x < -0.18）与外侧三叉戟杆（|z| >= 0.28）
+      if (!(y < hipY && x > -0.18 && x < 0.30 && Math.abs(z) < 0.28)) continue
+      const sideMask = Math.min(1, Math.abs(z) / 0.05)
+      const weight = Math.min(1, (hipY - y) / fadeH) * sideMask
       if (weight <= 0.005) continue
       idxs.push(i)
       ox.push(x)
       oy.push(y)
       oz.push(z)
-      sides.push(x < 0 ? -1 : 1)
+      sides.push(z < 0 ? -1 : 1)
       weights.push(weight)
     }
     return {
       mesh: skinMesh,
       count: idxs.length,
+      hipX,
+      hipY,
       idx: new Uint32Array(idxs),
       ox: new Float32Array(ox),
       oy: new Float32Array(oy),
@@ -899,11 +915,11 @@ export function createDragon() {
     if (!glbSkin || glbSkin.count === 0) return
     const moving = !!opts.moving
     const speed = opts.speed || 0
-    walkPhase += dt * (moving ? 7.5 + speed * 1.7 : 1.5)
+    walkPhase += dt * (moving ? 7.5 + speed * 1.6 : 1.5)
     walkBlend += ((moving ? 1 : 0) - walkBlend) * Math.min(1, 10 * dt)
     const pos = glbSkin.mesh.geometry.attributes.position
     const arr = pos.array
-    const { count, idx, ox, oy, oz, side, weight } = glbSkin
+    const { count, hipX, hipY, idx, ox, oy, oz, side, weight } = glbSkin
 
     if (!moving && walkBlend < 0.003) {
       if (glbSkin.restored) return
@@ -920,25 +936,23 @@ export function createDragon() {
     }
 
     glbSkin.restored = false
-    const amp = 0.46 * walkBlend
-    const hipY = 0.14
-    const hipZ = 0.015
+    const amp = 0.38 * walkBlend
     const sinP = Math.sin(walkPhase)
     for (let k = 0; k < count; k++) {
       const base = idx[k] * 3
+      const x = ox[k]
       const y = oy[k]
-      const z = oz[k]
       const w = weight[k]
       const swing = sinP * side[k]
       const ang = swing * amp * w
-      const lift = swing > 0 ? swing * 0.03 * w : 0
+      const lift = swing > 0 ? swing * 0.024 * w : 0
       const c = Math.cos(ang)
       const s = Math.sin(ang)
+      const dx = x - hipX
       const dy = y - hipY
-      const dz = z - hipZ
-      arr[base] = ox[k]
-      arr[base + 1] = hipY + dy * c - dz * s + lift
-      arr[base + 2] = hipZ + dy * s + dz * c
+      arr[base] = hipX + dx * c - dy * s
+      arr[base + 1] = hipY + dx * s + dy * c + lift
+      arr[base + 2] = oz[k]
     }
     pos.needsUpdate = true
   }
@@ -982,16 +996,25 @@ export function createDragon() {
     const landing = state.land
     const stride = state.phase
 
-    // 外供 GLB 是完整静态模型：只保留整体朝向和脚底位置，关闭程序化
-    // 身体侧摆、呼吸、尾巴/翅膀摆动，避免整只模型左右抖。
+    // 外供 GLB：关闭左右晃动（body.rotation.z = 0），但保留自然的轻微前倾、
+    // 步态上下起伏、落地压缩以及底部双脚摆动，避免移动时像静止雕塑一样滑步。
     if (externalModel) {
-      bob.position.y = 0
+      const leanTarget = -(0.04 * m + 0.15 * sp) * (1 - air * 0.55) - 0.03 * air * (vy > 0 ? 1 : -0.4)
+      state.lean += (leanTarget - state.lean) * Math.min(1, 9 * dt)
+      const bobY = Math.sin(stride * 2) * (0.012 + 0.022 * sp) * m
+      const breathe = Math.sin(t * 1.7) * 0.006 * (1 - m)
+      bob.position.y = bobY + breathe
       bob.rotation.x = groundPitch
       bob.rotation.z = groundRoll
-      body.rotation.set(0, 0, 0)
-      body.position.y = BODY_LIFT
+      body.rotation.set(state.lean, 0, 0)
+      body.position.y = BODY_LIFT - landing * 0.04
       blob.rotation.x = -Math.PI / 2 + groundPitch
       blob.rotation.z = groundRoll
+      blob.position.y = 0.02 - airHeight
+      const bs = Math.max(0.4, 1 - airHeight * 0.32)
+      blob.scale.setScalar(bs)
+      blob.material.opacity = Math.max(0.12, 0.85 - airHeight * 0.42)
+      updateGlbSkin(dt, opts)
       return
     }
 

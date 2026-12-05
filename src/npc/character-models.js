@@ -9,10 +9,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
  * 这里额外在屁股后面补一个小尾巴。
  */
 const ASSETS = {
-  grubB: { url: '/models/characters/naiwa-single.glb', type: 'glb', height: 1.02, color: null },
-  capyA: { url: '/models/characters/hippo-new.glb', type: 'glb', height: 1.04, color: null },
-  bullA: { url: '/models/characters/plush-new.glb', type: 'glb', height: 1.10, color: null },
-  rooA: { url: '/models/characters/rabbit-clean.glb', type: 'glb', height: 0.96, color: null }
+  grubB: { url: '/models/characters/naiwa-single.glb', type: 'glb', height: 1.02, color: null, rotY: Math.PI / 2 },
+  capyA: { url: '/models/characters/hippo-new.glb', type: 'glb', height: 1.04, color: null, rotY: -Math.PI / 2, stripBase: true },
+  bullA: { url: '/models/characters/plush-new.glb', type: 'glb', height: 1.10, color: null, rotY: -Math.PI / 2 },
+  rooA: { url: '/models/characters/rabbit-clean.glb', type: 'glb', height: 0.96, color: null, rotY: Math.PI / 2 }
 }
 
 const cache = new Map()
@@ -103,6 +103,43 @@ function stripLowBase(mesh) {
   }
   geo.setIndex(faces.map((v) => remap.get(v)))
   mesh.geometry = geo
+}
+
+/** 裁掉 Tripo 居中 GLB 底部超出身体投影的扁平底座/水洼碎边（如 hippo-new.glb）。 */
+function stripGlbSlabBase(mesh) {
+  const src = mesh.geometry
+  const pos = src?.attributes?.position
+  if (!pos) return
+  let minY = Infinity
+  let maxY = -Infinity
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i)
+    if (y < minY) minY = y
+    if (y > maxY) maxY = y
+  }
+  const h = maxY - minY
+  if (!(h > 0.05)) return
+  const yCut = minY + h * 0.115
+  const index = src.index
+  const triCount = index ? index.count / 3 : pos.count / 3
+  const vi = (t, k) => (index ? index.getX(t * 3 + k) : t * 3 + k)
+  const keep = []
+  for (let t = 0; t < triCount; t++) {
+    const a = vi(t, 0)
+    const b = vi(t, 1)
+    const c = vi(t, 2)
+    const ya = pos.getY(a), yb = pos.getY(b), yc = pos.getY(c)
+    if (ya < yCut && yb < yCut && yc < yCut) {
+      const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3
+      const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3
+      if (Math.abs(cx) > 0.23 || Math.abs(cz) > 0.28) continue
+    }
+    keep.push(a, b, c)
+  }
+  if (keep.length === triCount * 3 || keep.length === 0) return
+  src.setIndex(keep)
+  src.computeBoundingBox()
+  src.computeBoundingSphere()
 }
 
 function tintAndDetail(root, id, color, height) {
@@ -219,6 +256,7 @@ async function loadRaw(def) {
   const obj = gltf.scene
   obj.traverse((o) => {
     if (o.isMesh) {
+      if (def.stripBase) stripGlbSlabBase(o)
       o.castShadow = true
       o.receiveShadow = true
       o.frustumCulled = false
@@ -228,6 +266,7 @@ async function loadRaw(def) {
       // glTF PBR 导出的模型可能带着 metallic=1；在校园灯光下会渲染成纯黑。
       mat.metalness = 0.02
       mat.roughness = 0.72
+      mat.side = THREE.DoubleSide
       o.material = mat
     }
   })
