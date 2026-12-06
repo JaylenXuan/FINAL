@@ -1241,7 +1241,10 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
     posters: new THREE.MeshStandardMaterial({
       map: postersTex,
       roughness: 0.48,
-      metalness: 0.04
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
     }),
     whiteFixture: new THREE.MeshStandardMaterial({
       color: 0xf4f2ec,
@@ -1577,18 +1580,19 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
       }
 
       // 右墙挂 2 幅港中深校园海报（复用已合批走廊海报图集，零新增 draw call）
+      // 背板与乳胶漆墙留出 6mm、海报面再向室内突出 16mm，彻底杜绝 Z-fighting 闪烁
       const posterUvs = [
         [0.005, 0.505, 0.495, 0.995],
         [0.505, 0.505, 0.995, 0.995],
         [0.005, 0.005, 0.495, 0.495],
-        [0.505, 0.005, 0.995, 0.995]
+        [0.505, 0.005, 0.995, 0.495]
       ]
       const seedIdx = Number((id.match(/\d+/) || [1])[0])
       for (let pi = 0; pi < 2; pi++) {
         const pzPos = oz - 0.9 + pi * 1.9
         const uv = posterUvs[(seedIdx + pi) % posterUvs.length]
-        B.posters.push(makePlane(1.1, 1.28, ox + innerX - 0.03, oy + 2.02, pzPos, { rotY: -Math.PI / 2, uvRect: uv }))
-        B.aluminum.push(makeBox(0.03, 1.34, 1.16, ox + innerX - 0.015, oy + 2.02, pzPos))
+        B.aluminum.push(makeBox(0.02, 1.34, 1.16, ox + innerX - 0.016, oy + 2.02, pzPos))
+        B.posters.push(makePlane(1.1, 1.28, ox + innerX - 0.042, oy + 2.02, pzPos, { rotY: -Math.PI / 2, uvRect: uv }))
       }
     }
 
@@ -1641,8 +1645,8 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
     const scrH = 1.52
     const scrY = oy + 2.24
     const scrZ = oz - 3.18
-    // 幕布主体（微自发光）
-    B.projScreen.push(makePlane(scrW, scrH, ox, scrY, scrZ + 0.012, { rotY: 0 }))
+    // 幕布主体（微自发光，与背板保持 11mm 清晰间距避免闪烁）
+    B.projScreen.push(makePlane(scrW, scrH, ox, scrY, scrZ + 0.02, { rotY: 0 }))
     // 黑色吸光边框背板
     pushColorBox(scrW + 0.12, scrH + 0.10, 0.018, ox, scrY, scrZ, 0x1c2026)
     // 顶部铝合金电动卷轴盒 + 两侧吊杆 + 底部配重杆
@@ -1809,8 +1813,8 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
   const pZ = corrN + 0.032
   for (const ps of posterSpecs) {
     const px = cx + ps.x
-    // 海报画面（法线 +Z）
-    B.posters.push(makePlane(pW, pH, px, pY, pZ + 0.016, { rotY: 0, uvRect: ps.uvRect }))
+    // 海报画面（法线 +Z，与背板保持 13mm 间距避免闪烁）
+    B.posters.push(makePlane(pW, pH, px, pY, pZ + 0.022, { rotY: 0, uvRect: ps.uvRect }))
     // 铝合金画框与背板
     pushColorBox(pW + 0.04, pH + 0.04, 0.018, px, pY, pZ, 0x2b313a)
     B.aluminum.push(makeBox(pW + 0.09, 0.042, 0.036, px, pY + pH / 2 + 0.02, pZ + 0.006))
