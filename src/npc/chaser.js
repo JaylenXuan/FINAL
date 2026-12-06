@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { heightAt, terrainActive } from '../campus/world/terrain.js'
 
 // 校长 / 保安共用同一套：只有外观不同
-// 速度定值 3.6（= 玩家走路 3.2 的 1.125 倍；玩家跑 6.0 一定拉得开，靠"进门"结束追逐）
-export const CHASER_SPEED = 3.6
+// 速度定值 4.6（高于玩家步行 3.8、低于玩家冲刺 8.6，走着看手机必被抓，按 Shift 冲刺进门可逃脱）
+export const CHASER_SPEED = 4.6
 export const CHASE_TIMEOUT = 12
 
 const CHASER_RADIUS = 0.36
@@ -547,8 +547,9 @@ export class Chaser {
     const base = target?.pos || target
     if (!base) return new THREE.Vector3()
     const yaw = target?.yaw || 0
-    const fx = Math.sin(yaw)
-    const fz = Math.cos(yaw)
+    // 与 player.js 保持一致：角色面朝方向为 (-sin(yaw), -cos(yaw))，确保保安刷在正前方视野内而非背后
+    const fx = -Math.sin(yaw)
+    const fz = -Math.cos(yaw)
     const zone = this.world.zones[this.zone] || this.world.zones.outdoor
     const buildings = this.world.buildings || []
     let best = null

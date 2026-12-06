@@ -415,7 +415,7 @@ export function createGtaJuice({
   }
 
   function wantedSpeed(stars) {
-    return stars >= 3 ? 5.3 : stars === 2 ? 4.5 : 3.6
+    return stars >= 3 ? 5.6 : stars === 2 ? 5.1 : 4.6
   }
 
   function startPrimaryChase() {
@@ -775,6 +775,14 @@ export function createGtaJuice({
     guardDeployed = false
   }
 
+  function clearViolationTimers() {
+    lawnTime = 0
+    lawnArmed = true
+    poolTime = 0
+    poolArmed = true
+    indoorTime = 0
+  }
+
   function update(dt, opts = null) {
     const delta = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0
     elapsed += delta
@@ -802,6 +810,7 @@ export function createGtaJuice({
     getActivePeers: () => (guardChaser?.active ? [guardChaser] : []),
     holdGuardAt,
     despawnGuard,
+    clearViolationTimers,
     clearWanted,
     reset
   }

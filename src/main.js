@@ -1431,6 +1431,17 @@ async function main() {
     })
   }
 
+  // 镜面水池与紫金皮划艇岸边安全传送锚点（干石阶上，朝向西北正对皮划艇与国旗走廊倒影）
+  if (!legacyOutdoor && useCampus) {
+    world.anchors.set('a_mirror_pool', {
+      id: 'a_mirror_pool',
+      label: '镜面水池与紫金皮划艇',
+      zone: 'outdoor',
+      pos: new THREE.Vector3(-313.8, 0, -130.8),
+      yaw: 44
+    })
+  }
+
   // 死亡选点/调试传送的四个锚点；教室用定制教室，其余用校园里最好找的点
   const pick = (id) => world.anchors.get(id)
   // 1 号键对应的是“教学楼B门口”，不是旧 OSM 的 a_teach。
@@ -1672,6 +1683,16 @@ async function main() {
     if (!a) return
     classroomSeated = false
     bicycle?.dismount?.(true)
+    phoneUI.close()
+    // 传送时清理正在场上的追兵与违规/玩手机计时（保留现有星级），彻底杜绝带星传送落地撞进保安怀里或满 3 星秒死
+    if (chaser?.active) chaser.abandon()
+    gtaJuice?.despawnGuard?.()
+    gtaJuice?.clearViolationTimers?.()
+    if (bits.getPhase('phone_walk') === 'chase') {
+      bits.setPhase('phone_walk', 'idle')
+      bits.fleeTimer = 0
+    }
+    bits.timers.set('phone_walk', 0)
     player.teleport(anchorId)
     // 传送点如果正好落在墙里/树里，先在附近找最近的可站点；
     // 还找不到就回退到出生门口，绝不把玩家塞进墙缝。
@@ -1901,8 +1922,14 @@ async function main() {
     }
     if (name.startsWith('wake_up')) {
       state.set(S.PLAY)
-      // 坐椅苏醒进入 01 班点名流程时不清空 class_sleep 计时器，让 3 秒点名衔接丝滑
-      if (!classroomSeated) bits.reset()
+      // 坐椅苏醒进入 01 班点名流程时不清空 class_sleep 计时器，但仍复位 phone_walk 避免重生后室外再也不触发追捕
+      if (!classroomSeated) {
+        bits.reset()
+      } else {
+        bits.setPhase('phone_walk', 'idle')
+        bits.timers.set('phone_walk', 0)
+        bits.fleeTimer = 0
+      }
       ui.setPhone(player.phoneUp)
       minimap.endSelect()
       minimap.setMode('normal')

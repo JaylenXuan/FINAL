@@ -671,7 +671,7 @@ export class PhoneUI {
       { id: 'student_centre', label: '学生中心广场', subtitle: '露天咖啡区与百团招新公告栏', pos: studentCentre, anchorId: 'a_student_centre' },
       { id: 'sign2026', label: '2026 I♥CUHKSZ 广场', subtitle: '百万大道回纹花岗岩主广场', pos: sign, anchorId: null },
       { id: 'library', label: '大学图书馆 45° 入口', subtitle: '东北入口台阶前广场', pos: library, anchorId: 'a_library' },
-      { id: 'flag', label: '镜面水池与紫金皮划艇', subtitle: '国旗走廊倒影与水岸皮划艇打卡点', pos: flag, anchorId: null }
+      { id: 'flag', label: '镜面水池与紫金皮划艇', subtitle: '国旗走廊倒影与水岸皮划艇打卡点', pos: flag, anchorId: 'a_mirror_pool' }
     ]
     const classroomAnchor = this.systems.world?.anchors?.get('a_classroom')
     if (classroomAnchor) {
