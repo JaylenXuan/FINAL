@@ -1,82 +1,162 @@
-# AIE1101 — Campus + Classroom（合并版）
+# CUHKSZ Campus Sandbox (AIE1101 Final Project)
 
-浏览器里跑的 3D 校园小游戏：**全校园自由探索 + 进教学楼上课**。
-外面是港中深 OSM 真实轮廓的校园，玩家是紫色小恶魔龙，可冲刺、跳跃、举手机；
-走到「教学楼B」主入口按 E，进入一条横贯整栋楼的长走廊；走廊北墙有 8 间教室门，按 E 进入任意一间。01 班有醒来眨眼、课堂点名、答对聊天 / 答错 WRONG 死亡，其余 7 间是不同的主题教室，可自由看看。
+An interactive 3D campus sandbox built with **Three.js** and **Vite**, combining a real OpenStreetMap-based recreation of **The Chinese University of Hong Kong, Shenzhen (CUHKSZ)** Lower Campus with explorable indoor classrooms, campus mini-games, GTA-inspired security chases, Campus FM radio, and a graduation postcard camera.
 
-## 跑起来
+---
+
+## Highlights & Interactive Features
+
+- **Real CUHKSZ Campus Layout**: Built from OpenStreetMap campus footprints (`data/campus-osm.json`) with handcrafted Lower Campus landmarks including **Teaching Building B** (`教学楼B`), **Million Avenue** (`百万大道`) with the **2026 I♥CUHKSZ** installation, **University Library** (`大学图书馆`), **Mirror Pool & Royal Purple-Gold Kayak** (`镜面水池与紫金皮划艇`), and the **Student Centre Club Zone** (`学生中心社团区`).
+- **Seamless Indoor Teaching Building B**: Walk into Teaching Building B's corridor to visit two fully interactive rooms:
+  - **Room 01 (Classroom)**: Cinematic wake-up blink sequence, interactive 3-choice roll-call quiz (with pass/fail branches), and 3 animated front-row classmates (`Whale-chan` VRM 1.0 model, plus custom 3D `Nailong` and `Naiwa` models) you can chat with.
+  - **Room 03 (Club Activity Room)**: Custom club lounge featuring an interactive **Final Exam Fortune Draw** (`期末运势抽签筒`) and **Vinyl Jukebox** (`社团黑胶点歌台`).
+  - Rooms `02, 04, 05, 06, 07, 08` are intentionally closed corridor doors with contextual campus status messages.
+- **Campus Survival Checklist (`0/4`) & Check-In Postcard Camera**:
+  - Live top-right checklist tracks 4 campus milestones.
+  - Snap photos (`E` at check-in markers or `P` anywhere outdoors) across **4 iconic campus spots**: (1) Walk-Without-Phone Plaque, (2) 2026 I♥CUHKSZ Sign, (3) University Library 45-Degree Entrance, and (4) Mirror Pool & Purple-Gold Kayak.
+  - Completing all `4/4` spots automatically opens an exportable **2x2 CUHKSZ 2026 Graduation Postcard PNG** (also accessible anytime via `G`).
+- **Campus Life Sandbox & Security Chase System**:
+  - **Shared Bicycles & Vending Machines**: Mount purple campus bikes (`E`), ring the bell (`B`), and grab energy drinks from vending machines for a 12-second unlimited sprint boost.
+  - **Campus FM Radio (`M`)**: Tap `M` to cycle between `RADIO OFF` and 3 bundled local MP3 stations (`FM 97.8 blonded CUHKSZ`, `FM 88.2 8AM Jazz Hop`, `FM 104.5 Longgang Vice`); hold `M` for a GTA-style radial radio wheel. Automatically falls back to synthesized WebAudio if MP3s are unavailable.
+  - **Escalating 1-3 Star Wanted System**: Walking outdoors while using your smartphone (`Tab`), stepping on restricted lawns, or entering the pool triggers campus security. Foot guards spawn ahead of you and chase faster than walking speed (outrunnable by sprinting indoors to escape); bike chases deploy patrol-bike guards (including a flanking 2nd guard at 3 stars). Getting caught triggers a dramatic 2.5-second `BUSTED` freeze and opens an interactive **Lower Campus Respawn Map** (`1-5` anchors).
+
+---
+
+## Environment & Prerequisites
+
+- **Node.js**: `v18.0.0` or higher (LTS `v18` / `v20` / `v22`, or `v24`; tested on Node `v24.21.0` and npm `v11.19.0`).
+- **Web Browser**: Modern desktop browser with **WebGL2** and hardware acceleration enabled (Google Chrome or Microsoft Edge recommended; Firefox and Safari also supported).
+- **100% Offline Capable at Runtime**: All 3D models (`.glb`, `.vrm`), campus JSON data, textures, fonts, and Campus FM `.mp3` tracks are included locally in this repository. No API keys, external servers, or database setup are required after `npm install`.
+
+---
+
+## Installation & Quick Start
+
+1. Extract the submission ZIP and open a terminal inside the source code root folder (the folder containing `package.json`).
+2. Install dependencies:
 
 ```bash
 npm install
-npm run dev        # http://127.0.0.1:5181
-npm run build      # 产物 dist/
-npm run validate   # 数据体检：锚点/门/台词
-node scripts/test-bits.mjs   # 无头 bit 自测，不需要浏览器
 ```
 
-默认 URL 直接进校园；5181 是项目固定端口（`vite.config.js` 与 `package.json` 都写死），端口被占时直接报错而不是漂移。
+3. Run the application (choose either option):
 
-## 操作
+### Option A: Development Server (Recommended)
 
-| 键 | 作用 |
+```bash
+npm run dev
+```
+
+Open **`http://127.0.0.1:5181`** in your browser.
+
+### Option B: Production Build & Local Preview
+
+```bash
+npm run build
+npm run preview
+```
+
+Open **`http://127.0.0.1:4181`** in your browser.
+
+> Note: `npm run build` automatically copies `data/*.json` into `dist/data/` via the custom Vite plugin in `vite.config.js`, so `npm run preview` serves the complete application identically to dev mode.
+
+---
+
+## Automated Verification Scripts
+
+You can run the built-in data and gameplay checks without opening a browser:
+
+```bash
+npm run validate                    # Validate world anchors, doors, and dialogue references
+node scripts/test-bits.mjs          # Headless unit tests for quiz, phone chase, stars, and escape (11 tests)
+node scripts/check-outdoor-core.mjs # Verify outdoor landmark geometry and layout bounds
+```
+
+---
+
+## Controls
+
+| Key / Input | Action |
 | --- | --- |
-| W/S 或 ↑/↓ | 前进 / 后退 |
-| A/D 或 ←/→ | 左右平移（相对镜头方向，不再原地转身） |
-| 鼠标 | 走廊/教室都是玩家位置的第一人称，拖动转视线 |
-| Shift | 冲刺（有能量条，耗尽过热后冷却） |
-| Space | 跳跃 |
-| E | 交互：进/出教学楼、和同学聊天 |
-| Tab | 举起 / 放下手机 |
-| 1-4 | 传送 / 死亡选点（对应四个锚点） |
-| ↑ ↓ + Enter | 死亡地图选点 / 确认 |
-| F | 强制触发当前区域事件 |
-| R | 复位（回教学楼B门口，星清零） |
+| `W` `A` `S` `D` or Arrow Keys | Move character / steer bicycle (camera-relative) |
+| Mouse Drag | Orbit camera (3rd-person outdoor with wall pull-in; 3rd-person indoor follow) |
+| `Shift` | Sprint (uses stamina bar with cooldown; unlimited for 12s after energy drink) |
+| `Space` | Jump |
+| `E` | Context interact: enter/exit Teaching Building B & Rooms 01/03, mount bicycle, use vending machine, talk to classmates, interact in Room 03, take check-in photo |
+| `Q` | Dismount bicycle (while riding) |
+| `B` | Ring bicycle bell (while riding) |
+| `Tab` | Open / close pixel campus smartphone (includes quick-teleport menu; triggers phone-walk rule outdoors) |
+| `M` (Tap / Hold) | Tap to cycle Campus FM radio stations; hold to open radial radio wheel |
+| `P` | Open free-camera photo mode (outdoors) |
+| `G` | Open / close Campus Postcard Gallery & PNG export |
+| `H` | Toggle Clean HUD mode (hides overlays for unobstructed views) |
+| `1` - `5` | Quick-teleport to the 5 campus anchors (also selects anchor on the Respawn Map) |
+| `Arrow Up` / `Arrow Down` + `Enter` | Navigate and confirm location on the Respawn Map (or click an anchor twice with mouse) |
+| `F` | Quick demo trigger for active zone event (roll-call quiz in Room 01, or security chase outdoors) |
+| `R` | Reset position to Teaching Building B entrance and clear wanted stars |
 
-鼠标也可以直接点死亡地图上的锚点：点一次选中，再点一次确认。
+### Quick-Teleport Anchors (`1` - `5`)
 
-## 演示流程
+| Key | Anchor ID | Location |
+| --- | --- | --- |
+| `1` | `a_teach_entrance` | Teaching Building B Entrance (`教学楼B 门口`) |
+| `2` | `a_mirror_pool` | Mirror Pool & Purple-Gold Kayak (`镜面水池与紫金皮划艇`) |
+| `3` | `a_library` | University Library (`大学图书馆`) |
+| `4` | `a_classroom` | Classroom 01 (`01 班教室`) |
+| `5` | `a_student_centre` | Student Centre Club Zone (`学生中心社团区`) |
 
-1. 开局站在「教学楼B」主入口前，镜头能看到龙、校园和教学楼外立面。
-2. 按 E 进入教学楼 → 沿着长走廊走到 01 班门口，按 E 进教室 → 2.2 秒眨眼醒来（黑→一条缝→闭→更亮→完全睁开）。
-3. 老师点名三选一：**正确答案是第 3 项**（Parents, stop micromanaging...）。
-4. 答对：`Correct. Class dismissed.`，可以在 01 班和鲸鱼娘 / 奶龙 / 奶蛙聊天（靠近 2m 按 E）。
-5. 答错：字幕 `Wrong.`，直接 WRONG 死亡；全屏压黑，只有左上角地图放大到 520，四个锚点脉冲，键鼠选点后淡入醒来。
-6. 其他 7 间教室（考场、社团、实验室、自习室、音乐室、美术室、会议室）有各自的桌椅和主题色，鼠标可以自由环视。
-7. 教室门口按 E 回走廊，走到主入口按 E 可回校园；校园里举手机走路 4 秒会触发校长追逐（前方 10m 刷点，12 秒超时，进教室可逃）。
+---
 
-## 两套世界怎么合
+## Recommended Walkthrough (5 Minutes)
 
-- `data/campus-osm.json`：真实校园建筑/道路/地形，`src/campus/world/` 生成可视世界。
-- `data/world.json`：一间 10×8 定制教室基础数据；`src/main.js` 复制成 8 间不同主题教室，并在 B 栋里生成一条 36m 长走廊，由 `src/world/builder.js` 生成课桌/碰撞。
-- `src/main.js` 把两套 `zones / anchors / interactables / roomCameras` 合成一个世界：B 栋主入口 = 走廊，走廊的 8 个门 = 8 间教室入口，教室出口回到走廊对应门口。
-- 教室内部复用 `src/bits`、`src/core/director`、`src/ui/minimap`、`src/npc/classmates`；室外复用校园的 `src/campus/player`（龙模型/冲刺/跳跃/地形/带半径的楼体碰撞）与 `src/campus/world`。
+1. **Spawn & Check-In Photos (1-3)**: You spawn outside Teaching Building B (`1`). Turn to the wooden *"Don't look at your phone while walking"* plaque and press `E` for Photo `1/4`. Mount a nearby purple shared bicycle (`E`), ring the bell (`B`), and ride toward the **2026 I♥CUHKSZ** sign for Photo `2/4`. Press `3` to visit the **University Library** entrance and snap Photo `3/4`.
+2. **Classroom & Club Lounge**: Press `1` and press `E` to enter Teaching Building B. Walk down the corridor into **Room 01** (`E`): experience the wake-up blink and answer the roll-call quiz (the correct option is `#3`: *"Parents, stop micromanaging..."*, or try an incorrect option to preview the `WRONG` respawn map). Chat with all 3 classmates (`E`), then visit **Room 03** to draw your exam fortune (`E`) or spin the vinyl jukebox (`E`).
+3. **Energy Boost, Phone Chase & Escape**: Exit Teaching Building B, grab an energy drink from the vending machine (`E`), then walk outdoors with your phone open (`Tab`, or press `F`) to alert campus security. Sprint back through the Teaching Building B doors (`E`) to escape.
+4. **Bike Chase, Campus FM & BUSTED**: Step back outside, hop on a bike (`E`), press `M` to turn on Campus FM, and trigger a wanted chase to see patrol-bike security intercept you with a 2.5-second `BUSTED` slow-motion freeze.
+5. **Mirror Pool Reveal & Graduation Postcard**: On the zoomed Lower Campus Respawn Map, select slot **`2` (Mirror Pool & Purple-Gold Kayak)**. Snap Photo `4/4` by the pool to automatically unlock and export the full **2x2 CUHKSZ 2026 Graduation Postcard**. Press `H` for a clean HUD view.
 
-## 目录
+---
 
+## Troubleshooting
+
+- **Port `5181` already in use**: `vite.config.js` enables `strictPort: true` so the dev server fails loudly rather than silently hopping ports. Either close the process using port `5181`, use `npm run build && npm run preview` (port `4181`), or run:
+  ```bash
+  npx vite --host 127.0.0.1 --port 5182
+  ```
+- **No sound at startup**: Modern browsers block audio until the first user interaction. Click inside the 3D canvas or press any movement key; Campus FM starts at `RADIO OFF` by default so press `M` to play music.
+- **Blank canvas or low FPS**: Confirm your browser has **WebGL2** and **Hardware Acceleration** enabled in browser settings.
+
+---
+
+## Project Structure
+
+```text
+data/                  Campus OSM geometry (campus-osm.json), classroom specs (world.json),
+                       gameplay triggers (bits.json), landmarks, and dialogue lines (lines.json)
+public/
+  audio/radio/         3 bundled local MP3 radio tracks + station documentation
+  fonts/               Press Start 2P pixel font for smartphone UI
+  models/              Player dragon (.glb), Whale-chan classmate (.vrm), classmates & teacher (.glb),
+                       and campus security chaser assets
+  textures/            Custom plaque texture
+src/
+  main.js              Application bootstrap, world integration, input routing, and main loop
+  core/                Fixed-step loop, 5-state finite state machine, event bus, and cinematic director
+  campus/              OSM campus builder, outdoor landmarks (Mirror Pool, Library, Million Avenue,
+                       Student Centre, Flag Corridor), player controller, camera, and particle FX
+  world/               Indoor corridor/classroom builder, furniture, props, and interactive dressing
+  npc/                 Campus security chaser AI (foot + patrol bike), classmates, and wandering NPCs
+  systems/             Bicycle physics, Campus FM radio, check-in camera, postcard PNG generator,
+                       vending machine buff, ambient soundscape, and GTA-style feedback effects
+  bits/                Event state machine (roll-call quiz, phone-walk chase, wanted stars, escape)
+  ui/                  HUD overlays, SVG minimap & Lower Campus respawn selector, smartphone UI,
+                       campus survival checklist, and blackout transitions
+  audio/               Procedural WebAudio sound effects and fallback synthesizer
+scripts/               Validation, headless unit tests (test-bits.mjs), and offline bundle builder
 ```
-data/             campus-osm.json（校园）· world.json（教室）· bits.json · lines.json
-src/campus/       从校园版合并进来的 world / player / fx（OSM 地形、龙模型、第三人称相机）
-src/world/        builder.js：定制教室几何/碰撞/机位
-src/core/         loop · state（五态）· director（caught / 醒来眨眼 / 地图醒来）
-src/npc/          chaser（校长，10m 前方刷点/12s 超时/防穿墙）· classmates（鲸鱼娘 VRM + 奶龙/奶蛙 3D 坐姿低模）
-src/bits/         课堂点名、手机追逐、星、逃跑
-src/ui/           hud（冲刺条/字幕/题卡）· minimap（常驻 SVG 雷达 + 死亡选点）· blackout
-src/audio/        WebAudio 合成音
-scripts/          test-bits.mjs
-docs/             PATCH / FRAMEWORK / REVIEW / DEV-NOTES（内容侧文档）
-```
 
-## 素材与许可
+---
 
-- 校园数据来自 OpenStreetMap 提取，见 `data/campus-osm.json` 的 `meta`。
-- 鲸鱼娘 VRM：`public/models/characters/deepseek-reset.vrm`，来源 `dsh-plugin-whale-mate@0.6.3`，原作者 B站 **@hihihihi202**；许可为署名、非商用、允许修改，课程项目使用，详见 `CREDITS.md`。
-- 奶龙 / 奶蛙现在是 3D 低模坐姿同学；`public/models/billboards/*.png` 保留作备用立牌。
-- `@pixiv/three-vrm@3.5.5`（MIT）用于加载 VRM。
+## Credits & Licensing
 
-## 已知限制
-
-- 教学楼B是放在校园 `a_teach` 标志旁的定制一层建筑，不是 OSM B 栋内部的逐层空间；外面只有 1 个主入口，里面是一条长走廊和 8 间主题教室，教室门是 E 交互而非物理穿门。
-- 走廊和教室用室内第三人称跟随镜头，鼠标转视线；室外第三人称镜头遇到楼体会收到墙前，避免穿墙。
-- 鲸鱼娘为 VRM 坐姿；奶龙 / 奶蛙为 3D 低模坐姿，不再是纸片立牌。
-- 校园里除教学楼B外的室内仍使用校园版生成大厅；楼体碰撞已按真实多边形 + 人物半径修正，树/小型摆件仍不挡人。
-- 音频全部为 WebAudio 合成音。
+All open-source libraries, map data, 3D models, fonts, and audio assets are documented in [CREDITS.md](./CREDITS.md). This project is developed strictly for non-commercial academic coursework (CUHKSZ AIE1101).
