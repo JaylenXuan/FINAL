@@ -665,8 +665,10 @@ export class PhoneUI {
     const sign = landmarks.AVENUE?.sign2026 || checkins.find((spot) => spot.id === 'sign_2026')
     const library = landmarks.LIBRARY_GATE?.stepsFoot || this.systems.world?.anchors?.get('a_library')?.pos
     const flag = checkins.find((spot) => spot.id === 'flag_welcome') || landmarks.FLAG_CORRIDOR?.seg1?.start
+    const studentCentre = this.systems.world?.anchors?.get('a_student_centre')?.pos || landmarks.STUDENT_CENTRE
     const destinations = [
       { id: 'teaching', label: 'Teaching B 西门', subtitle: '经典木牌与教学楼前坪', pos: teaching, anchorId: 'a_teach_entrance' },
+      { id: 'student_centre', label: '学生中心广场', subtitle: '露天咖啡区与百团招新公告栏', pos: studentCentre, anchorId: 'a_student_centre' },
       { id: 'sign2026', label: '2026 I♥CUHKSZ 广场', subtitle: '百万大道回纹花岗岩主广场', pos: sign, anchorId: null },
       { id: 'library', label: '大学图书馆 45° 入口', subtitle: '东北入口台阶前广场', pos: library, anchorId: 'a_library' },
       { id: 'flag', label: '国旗走廊与镜面水池', subtitle: 'Welcome 紫幅与镜面倒影', pos: flag, anchorId: null }
@@ -676,9 +678,20 @@ export class PhoneUI {
       destinations.push({
         id: 'classroom',
         label: '01 班教室 (Room 01)',
-        subtitle: '点名答辩主教室与同学座位',
+        subtitle: '坐椅睡醒点名与同学彩蛋',
         pos: teaching || classroomAnchor.pos,
         anchorId: 'a_classroom',
+        indoor: true
+      })
+    }
+    const meetingAnchor = this.systems.world?.anchors?.get('a_classroom_8')
+    if (meetingAnchor) {
+      destinations.push({
+        id: 'meeting_room',
+        label: '08 汇报会议室 (Room 08)',
+        subtitle: '4K 嵌入式大屏与项目架构总结',
+        pos: teaching || meetingAnchor.pos,
+        anchorId: 'a_classroom_8',
         indoor: true
       })
     }

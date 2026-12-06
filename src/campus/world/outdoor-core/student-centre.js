@@ -337,5 +337,41 @@ export function buildStudentCentre(scene, { heightAt } = {}) {
   }
 
   if (scene) scene.add(group)
-  return { group, stepPads: [], colliders, interactables: [], anchors: [] }
+
+  // 学生中心前开阔步道落点（fwd = 12.5m，面向学生中心门头、遮阳伞休闲区与百团招新公告栏）
+  const [ax, az] = toWorld(12.5, 0)
+  const anchors = [
+    {
+      id: 'a_student_centre',
+      label: '学生中心广场',
+      zone: 'outdoor',
+      pos: new THREE.Vector3(ax, H(ax, az), az),
+      yaw: THREE.MathUtils.radToDeg(Math.atan2(OUT_X, OUT_Z))
+    }
+  ]
+
+  // 百团招新公告栏 E 键轻量互动
+  const [bx, bz] = toWorld(7.6, -6.8)
+  let noticeIdx = 0
+  const notices = [
+    '百团招新公告栏：AIE1101 期末 3D 校园展正在 Teaching B 01 / 08 开放参观！',
+    '百团招新公告栏：街舞社 & 乐队社周五 19:30 学生中心前广场草坪路演，欢迎围观！',
+    '百团招新公告栏：期末冲刺咖啡角营业中，早八骑紫金单车记得别低头看手机！'
+  ]
+  const interactables = [
+    {
+      zone: 'outdoor',
+      pos: new THREE.Vector3(bx + Math.sin(ANGLE + 0.38) * 1.1, H(bx, bz), bz + Math.cos(ANGLE + 0.38) * 1.1),
+      radius: 3.4,
+      label: '查看百团招新公告栏',
+      onInteract: ({ ui, audio }) => {
+        audio?.select?.()
+        const text = notices[noticeIdx % notices.length]
+        noticeIdx++
+        ui?.subtitle?.({ en: text, zh: text, zhOnly: true }, 3.4)
+      }
+    }
+  ]
+
+  return { group, stepPads: [], colliders, interactables, anchors }
 }

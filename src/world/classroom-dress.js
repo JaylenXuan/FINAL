@@ -477,10 +477,10 @@ function createProjectionScreenTexture() {
   x.fillText('系统架构与展示要点 · Key Highlights', rx0 + 20, cy0 + 32)
 
   const bullets = [
-    ['01', '精准校园轴网', 'OSM 数据驱动 42.25° 百万大道与核心地标'],
-    ['02', '教学楼 B 室内空间', '独立长走廊 + 8 间主题教室 + 01 演示主教室'],
-    ['03', '零外链离线材质', '程序化 CanvasTexture + 法线凹凸 + 合批渲染'],
-    ['04', '3D 角色与彩蛋互动', 'AI 同学对话 / 点名问答 / 走路不看手机彩蛋']
+    ['01', '下园 42.25° 真实轴网', 'OSM 驱动 350 栋建筑 / 镜面水池 / 学生中心'],
+    ['02', '开放世界骑行与追逐', '紫金共享单车 / 保卫处巡逻追捕 / GTA 慢镜'],
+    ['03', '离线电台与拍照打卡', '3 台本地无损电台 / 黄金光柱 / 四景明信片'],
+    ['04', '教学楼 B 多室彩蛋', '坐椅点名问答 / 3D 同学互动 / 零外链纯离线']
   ]
   bullets.forEach(([num, title, desc], idx) => {
     const by = cy0 + 56 + idx * 48
@@ -504,10 +504,10 @@ function createProjectionScreenTexture() {
   x.fillRect(0, H - 36, W, 36)
   x.fillStyle = '#5b2c6f'
   x.font = '600 14px "Helvetica Neue", "Microsoft YaHei", sans-serif'
-  x.fillText('Teaching B · Room 01 Homeroom   |   Interactive 3D Campus Sandbox', 46, H - 13)
+  x.fillText('Teaching B | Room 08 Showcase   |   Interactive 3D Campus Sandbox', 46, H - 13)
   x.textAlign = 'right'
   x.fillStyle = '#7d6994'
-  x.fillText('Press E to Talk · WASD to Explore', W - 46, H - 13)
+  x.fillText('Three.js r169 | 100% Offline Build', W - 46, H - 13)
 
   return finishTexture(cv, { srgb: true })
 }
@@ -1501,8 +1501,8 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
       addClassroomWindow(ox, oy, oz, winX, bz, winW, 2.50, 1.14, true)
     }
 
-    // 圆形教室挂钟（02 考场前墙已有 exam_clock 标志物，故改挂右墙上方避免重复）
-    if (id === 'classroom_2') {
+    // 圆形教室挂钟（02 考场前墙已有 exam_clock、08 会议室前墙有 4K 大屏，故改挂右墙上方避免遮挡）
+    if (id === 'classroom_2' || id === 'classroom_8') {
       addWallClock(ox + w / 2 - 0.15, oy + 3.35, oz - 1.2, -Math.PI / 2)
     } else {
       addWallClock(ox, oy + 3.58, oz - d / 2 + 0.15, 0)
@@ -1607,57 +1607,63 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
     }
 
     if (!isHero) {
-      // 02–08 间主题教室：补齐前墙深绿双联大黑板 + 铝框 + 木质粉笔槽 + 桌面点缀（03 班避让前排两位同学）
-      const cbW = 2.65
-      const cbH = 1.36
-      const cbY = oy + 1.88
-      const cbZ = oz - innerZ + 0.025
-      const boards = id === 'classroom_2'
-        ? [{ cx: -2.85, uvRect: [0.005, 0.005, 0.495, 0.995] }, { cx: 2.85, uvRect: [0.505, 0.005, 0.995, 0.995] }]
-        : [{ cx: -1.42, uvRect: [0.005, 0.005, 0.495, 0.995] }, { cx: 1.42, uvRect: [0.505, 0.005, 0.995, 0.995] }]
-      for (const bd of boards) {
-        const bx = ox + bd.cx
-        B.chalkboard.push(makePlane(cbW, cbH, bx, cbY, cbZ + 0.012, { rotY: 0, uvRect: bd.uvRect }))
-        B.aluminum.push(makeBox(cbW + 0.06, 0.036, 0.03, bx, cbY + cbH / 2 + 0.016, cbZ))
-        B.aluminum.push(makeBox(cbW + 0.06, 0.036, 0.03, bx, cbY - cbH / 2 - 0.016, cbZ))
+      if (id === 'classroom_8') {
+        // 08 汇报会议室：整墙无边框 4K 智能展示大屏（取代粗糙吊装投影仪，零遮挡、高质感）
+        const scrW = 4.6
+        const scrH = 2.3
+        const scrY = oy + 2.22
+        const scrZ = oz - innerZ + 0.05
+        // 深钛灰超薄金属背框与窄边框
+        pushColorBox(scrW + 0.14, scrH + 0.14, 0.045, ox, scrY, scrZ - 0.015, 0x1a1e26)
+        B.aluminum.push(makeBox(scrW + 0.18, 0.028, 0.056, ox, scrY + scrH / 2 + 0.075, scrZ - 0.01))
+        B.aluminum.push(makeBox(scrW + 0.18, 0.028, 0.056, ox, scrY - scrH / 2 - 0.075, scrZ - 0.01))
         for (const sx of [-1, 1]) {
-          B.aluminum.push(makeBox(0.036, cbH + 0.036, 0.03, bx + sx * (cbW / 2 + 0.018), cbY, cbZ))
+          B.aluminum.push(makeBox(0.028, scrH + 0.15, 0.056, ox + sx * (scrW / 2 + 0.078), scrY, scrZ - 0.01))
         }
-        B.wood.push(makeBox(cbW + 0.05, 0.04, 0.09, bx, cbY - cbH / 2 - 0.04, cbZ + 0.045, 0, 0, 0, 1.0))
-        pushColorBox(0.13, 0.036, 0.055, bx + 0.42, cbY - cbH / 2 - 0.002, cbZ + 0.055, 0x3b4d63)
-      }
-      // 03 社团活动室后排桌点缀笔记本、课本和水杯，增强生活感
-      if (id === 'classroom_3') {
-        const dY3 = oy + 0.755
-        addLaptop(ox - 2.65, dY3, oz + 1.56, 0.16, 0.9, 0x3d4450)
-        addCup(ox - 2.18, dY3, oz + 1.66, 0xe07a5f, true)
-        addOpenBook(ox + 2.52, dY3, oz + 1.58, -0.14, 0x5b2c6f)
-        addCup(ox + 2.96, dY3, oz + 1.50, 0x5c9ead, false)
-        addClosedBook(ox + 0.06, dY3, oz + 2.78, 0.24, 0.028, 0.18, 0.1, 0xc97b42)
+        // 4K 发光大屏画面（与背板保持 18mm 清晰间距，彻底杜绝 Z-fighting）
+        B.projScreen.push(makePlane(scrW, scrH, ox, scrY, scrZ + 0.026, { rotY: 0 }))
+        // 屏下会议级条形音响 + 状态指示灯
+        pushColorBox(2.2, 0.09, 0.10, ox, scrY - scrH / 2 - 0.16, scrZ + 0.02, 0x22262f)
+        B.led.push(makePlane(0.18, 0.014, ox, scrY - scrH / 2 - 0.16, scrZ + 0.074, { rotY: 0 }))
+        // 墙底悬浮暖木演示设备矮柜
+        B.wood.push(makeBox(3.8, 0.42, 0.42, ox, oy + 0.56, oz - innerZ + 0.24, 0, 0, 0, 1.2))
+        pushColorBox(3.72, 0.04, 0.44, ox, oy + 0.78, oz - innerZ + 0.24, 0x2b303a)
+        addLaptop(ox - 1.15, oy + 0.80, oz - innerZ + 0.26, 0.15, 0.95, 0x353b45)
+        addCup(ox + 1.25, oy + 0.80, oz - innerZ + 0.28, 0x5b2c6f, true)
+      } else {
+        // 02–07 间主题教室：补齐前墙深绿双联大黑板 + 铝框 + 木质粉笔槽 + 桌面点缀（03 班避让前排两位同学）
+        const cbW = 2.65
+        const cbH = 1.36
+        const cbY = oy + 1.88
+        const cbZ = oz - innerZ + 0.025
+        const boards = id === 'classroom_2'
+          ? [{ cx: -2.85, uvRect: [0.005, 0.005, 0.495, 0.995] }, { cx: 2.85, uvRect: [0.505, 0.005, 0.995, 0.995] }]
+          : [{ cx: -1.42, uvRect: [0.005, 0.005, 0.495, 0.995] }, { cx: 1.42, uvRect: [0.505, 0.005, 0.995, 0.995] }]
+        for (const bd of boards) {
+          const bx = ox + bd.cx
+          B.chalkboard.push(makePlane(cbW, cbH, bx, cbY, cbZ + 0.012, { rotY: 0, uvRect: bd.uvRect }))
+          B.aluminum.push(makeBox(cbW + 0.06, 0.036, 0.03, bx, cbY + cbH / 2 + 0.016, cbZ))
+          B.aluminum.push(makeBox(cbW + 0.06, 0.036, 0.03, bx, cbY - cbH / 2 - 0.016, cbZ))
+          for (const sx of [-1, 1]) {
+            B.aluminum.push(makeBox(0.036, cbH + 0.036, 0.03, bx + sx * (cbW / 2 + 0.018), cbY, cbZ))
+          }
+          B.wood.push(makeBox(cbW + 0.05, 0.04, 0.09, bx, cbY - cbH / 2 - 0.04, cbZ + 0.045, 0, 0, 0, 1.0))
+          pushColorBox(0.13, 0.036, 0.055, bx + 0.42, cbY - cbH / 2 - 0.002, cbZ + 0.055, 0x3b4d63)
+        }
+        // 03 社团活动室后排桌点缀笔记本、课本和水杯，增强生活感
+        if (id === 'classroom_3') {
+          const dY3 = oy + 0.755
+          addLaptop(ox - 2.65, dY3, oz + 1.56, 0.16, 0.9, 0x3d4450)
+          addCup(ox - 2.18, dY3, oz + 1.66, 0xe07a5f, true)
+          addOpenBook(ox + 2.52, dY3, oz + 1.58, -0.14, 0x5b2c6f)
+          addCup(ox + 2.96, dY3, oz + 1.50, 0x5c9ead, false)
+          addClosedBook(ox + 0.06, dY3, oz + 2.78, 0.24, 0.028, 0.18, 0.1, 0xc97b42)
+        }
       }
       continue
     }
 
-    /* ---------- 以下仅 01 班演示主教室专属投影大屏、讲台道具与桌面细节 ---------- */
-
-    // 4) 讲台区视觉焦点：吊装电动投影大屏「CUHK(SZ) AIE1101 期末展示」（z = -3.18，位于旧黑板前 3.5cm，零遮挡）
-    const scrW = 3.04
-    const scrH = 1.52
-    const scrY = oy + 2.24
-    const scrZ = oz - 3.18
-    // 幕布主体（微自发光，与背板保持 11mm 清晰间距避免闪烁）
-    B.projScreen.push(makePlane(scrW, scrH, ox, scrY, scrZ + 0.02, { rotY: 0 }))
-    // 黑色吸光边框背板
-    pushColorBox(scrW + 0.12, scrH + 0.10, 0.018, ox, scrY, scrZ, 0x1c2026)
-    // 顶部铝合金电动卷轴盒 + 两侧吊杆 + 底部配重杆
-    B.aluminum.push(makeBox(scrW + 0.24, 0.095, 0.10, ox, scrY + scrH / 2 + 0.075, scrZ + 0.01))
-    B.aluminum.push(makeBox(scrW + 0.14, 0.036, 0.036, ox, scrY - scrH / 2 - 0.05, scrZ + 0.01))
-    for (const sx of [-1, 1]) {
-      const rodH = h - (scrY - oy + scrH / 2 + 0.12)
-      B.aluminum.push(
-        makeCylinder(0.016, 0.016, rodH, 8, ox + sx * (scrW / 2 - 0.12), oy + h - rodH / 2, scrZ + 0.01)
-      )
-    }
+    /* ---------- 以下仅 01 班演示主教室专属双侧黑板、讲台道具与桌面细节（已移除旧吊装投影仪，黑板与教授无遮挡） ---------- */
 
     // 5) 两侧深绿粉笔黑板 + 铝合金框 + 木质粉笔槽 + 粉笔/板擦（位于前墙 z = -3.85）
     const cbW = 2.48
@@ -1696,23 +1702,6 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
     // 讲台右后：港中深紫精装教材 + 讲义
     addClosedBook(ox + 0.68, podY, oz - 3.04, 0.26, 0.032, 0.20, -0.18, 0x5b2c6f)
     addClosedBook(ox + 0.66, podY + 0.032, oz - 3.03, 0.22, 0.018, 0.17, 0.08, 0x2f5f7c)
-
-    // 7) 吊装投影仪（正对大屏 z = -3.18；空调风口已全 8 间统一铺设）
-    {
-      const px = ox
-      const py = oy + 3.60
-      const pz = oz - 0.55
-      // 天花法兰 + 铝合金吊管
-      B.aluminum.push(makeBox(0.18, 0.024, 0.18, px, oy + h - 0.014, pz))
-      B.aluminum.push(makeCylinder(0.022, 0.022, 0.34, 10, px, oy + h - 0.19, pz))
-      // 白色机身
-      B.whiteFixture.push(makeBox(0.38, 0.115, 0.30, px, py, pz))
-      // 深色镜头筒（朝 -Z 指向投影大屏）+ 镜片微蓝反光
-      pushColorCyl(0.044, 0.048, 0.055, 14, px + 0.07, py - 0.005, pz - 0.165, 0x22262e, { rotX: Math.PI / 2 })
-      pushColorCyl(0.032, 0.032, 0.012, 12, px + 0.07, py - 0.005, pz - 0.192, 0x7cb8e8, { rotX: Math.PI / 2 })
-      // 散热格栅条
-      pushColorBox(0.14, 0.045, 0.012, px - 0.09, py, pz - 0.152, 0x454c56)
-    }
 
     // 8) 6 张课桌微细节（桌面顶 y = 0.755，严格避开 3 名同学 3D 模型所在的 [-3.2,-0.45] / [0,-1.15] / [3.2,-0.45]）
     const dY = oy + 0.755

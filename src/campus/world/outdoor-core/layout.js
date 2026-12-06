@@ -318,6 +318,14 @@ export const LANDMARKS = Object.freeze({
       radius: 28
     }),
     Object.freeze({
+      id: 'student_centre',
+      name: 'STUDENT CENTRE',
+      zh: '学生中心广场',
+      x: -384.2,
+      z: -93.8,
+      radius: 26
+    }),
+    Object.freeze({
       id: 'million_ave',
       name: 'MILLION AVENUE',
       zh: '百万大道',
@@ -326,6 +334,12 @@ export const LANDMARKS = Object.freeze({
       radius: 56
     })
   ]),
+
+  // 学生中心前广场导航落点（与 student-centre.js 中 a_student_centre 对齐）
+  STUDENT_CENTRE: Object.freeze({
+    x: -384.2,
+    z: -93.8
+  }),
 
   // 中央「爱护草坪」禁踩/禁骑区（百万大道局部坐标，供 GTA 多级通缉判定）
   LAWN_FORBIDDEN: Object.freeze({

@@ -1523,10 +1523,47 @@ async function main() {
   let bicycle = null
   let radio = null
   let gtaJuice = null
+  let classroomSeated = false
   let prevSprinting = false
   let prevOverheated = false
   let trailAcc = 0
   let walkAcc = 0
+
+  function homeroomOrigin() {
+    return world.zones[classroomZone]?.origin || new THREE.Vector3(FARB, 0, FARB)
+  }
+
+  function seatPlayerInHomeroom() {
+    const o = homeroomOrigin()
+    classroomSeated = true
+    player.zone = classroomZone
+    player.pos.set(o.x, o.y + 0.24, o.z + 1.54)
+    player.prev.copy(player.pos)
+    player.vel.set(0, 0, 0)
+    player.speed = 0
+    player.moving = false
+    player.yaw = 0
+    player.sync(1)
+    rig.setZone(classroomZone)
+    rig.snapTo(player.pos, 0)
+  }
+
+  function standUpFromHomeroom() {
+    const o = homeroomOrigin()
+    classroomSeated = false
+    player.pos.set(o.x - 1.38, o.y, o.z + 1.25)
+    player.prev.copy(player.pos)
+    player.vel.set(0, 0, 0)
+    player.yaw = 0
+    player.nudgeToFree()
+    player.sync(1)
+    rig.snapTo(player.pos, 0)
+    ui.subtitle({ en: 'Class dismissed!', zh: '答对了，下课！现在可以起身和前排同学聊聊了', zhOnly: true }, 2.8)
+  }
+
+  bits.onClassDismissed = () => {
+    if (classroomSeated) standUpFromHomeroom()
+  }
 
   function applyZoneFx(zoneId) {
     // 房间摆在 x=100 之外，室外雾会把室内一起吃掉，所以按区域开关
@@ -1550,6 +1587,7 @@ async function main() {
   function goTo(anchorId, withFade = true) {
     let a = world.anchors.get(anchorId)
     if (!a) return
+    classroomSeated = false
     bicycle?.dismount?.(true)
     player.teleport(anchorId)
     // 传送点如果正好落在墙里/树里，先在附近找最近的可站点；
@@ -1569,16 +1607,17 @@ async function main() {
     ui.setZone(a.label)
     // 进走廊/教室就把标题卡收掉，别挡上课/参观
     if (player.zone === 'corridor' || roomThemeByZone.has(player.zone)) ui.hideIntro()
-    // 第一次从校园走进主教室：黑→睁一条缝→闭→更亮→完全睁开，再开始上课
-    if (player.zone === classroomZone && state.is(S.PLAY)) {
+    // 进入 01 主教室且尚未下课：坐在后排课桌椅上眨眼睡醒 → 老师点名 → 答对下课后起身与同学互动
+    if (player.zone === classroomZone && state.is(S.PLAY) && bits.getPhase('class_sleep') !== 'done') {
+      seatPlayerInHomeroom()
       state.set(S.WAKEUP)
       director.play('wake_up', { full: true })
       return
     }
-    // 其他 7 间教室：自由参观场景，进门前提示教室主题
+    // 其他 7 间教室或已下课再次回到 01 教室：自由参观场景，进门前提示教室主题
     const theme = roomThemeByZone.get(player.zone)
     if (theme) {
-      ui.subtitle({ en: `${theme.nameEn} · look around`, zh: `${theme.nameZh} · 可以自由看看` }, 2.0)
+      ui.subtitle({ en: `${theme.nameEn}`, zh: `${theme.nameZh}：可以自由看看`, zhOnly: true }, 2.0)
     }
     if (withFade) director.play('respawn')
   }
@@ -1616,6 +1655,10 @@ async function main() {
   function tryInteract() {
     const it = findInteractable()
     if (!it) return false
+    if (typeof it.onInteract === 'function') {
+      it.onInteract({ ui, audio, player })
+      return true
+    }
     if (bicycle?.isRiding?.()) bicycle.dismount(true)
     if (state.is(S.PLAY) && bits.getPhase('phone_walk') === 'chase' && player.zone === 'outdoor') {
       startDoorEscape(it)
@@ -1709,54 +1752,67 @@ async function main() {
   }
 
   /* ---------- 死亡 → 选点 → 醒来 ---------- */
+  function openRespawnMap() {
+    state.set(S.ANCHOR)
+    minimap.setMode('select')
+    // 死亡选点只亮小地图：锚点脉冲 + 键鼠选择
+    minimap.beginSelect(world.anchorList, lastAnchorId, (anchor) => {
+      audio.confirm()
+      lastAnchorId = anchor.id
+      chaser.despawn()
+      gtaJuice?.despawnGuard?.()
+      classroomSeated = false
+      player.teleport(anchor.id)
+      applyZoneFx(anchor.zone)
+      ui.setZone(anchor.label)
+      if (anchor.zone === classroomZone) {
+        seatPlayerInHomeroom()
+        state.set(S.WAKEUP)
+        director.play('wake_up', { full: true })
+      } else {
+        state.set(S.WAKEUP)
+        rig.setZone(anchor.zone)
+        rig.snapTo(player.pos, player.yaw)
+        director.play('wake_up_map')
+      }
+    })
+  }
+
   bus.on('death', (payload) => {
     if (!state.is(S.PLAY)) return
-    bicycle?.dismount?.(true)
+    classroomSeated = false
+    // 被抓/触发 BUSTED 瞬间立刻静默电台，让两段式 GTA5 重低音在寂静中更有冲击力
+    if (radio?.getCurrent?.()?.id !== 'off') radio?.selectStation?.('off')
     bits.stars = 0
     bits.questionOpen = false
     ui.showQuestion(false)
     phoneUI.close()
     state.set(S.CAUGHT)
-    const title =
-      payload?.reason === 'class'
-        ? lines.WRONG_TITLE?.zh || '答错'
-        : lines.CAUGHT_TITLE?.en || 'CAUGHT'
-    const enterRespawnMap = () => {
+    if (payload?.reason !== 'class' && gtaJuice?.triggerBusted) {
+      // 室外追捕：1.85s BUSTED 慢镜期间保留双方单车定格画面，结束后直接进入重生地图（去掉多余的第二遍 CAUGHT 黑屏）
+      gtaJuice.triggerBusted(() => {
+        bicycle?.dismount?.(true)
+        openRespawnMap()
+      })
+    } else {
+      bicycle?.dismount?.(true)
       minimap.setMode('select')
       director.play('caught', {
-        title,
-        sub: payload?.reason === 'class' ? '' : 'RECORDED'
+        title: lines.WRONG_TITLE?.zh || '答错',
+        sub: ''
       })
-    }
-    if (payload?.reason !== 'class' && gtaJuice?.triggerBusted) {
-      gtaJuice.triggerBusted(enterRespawnMap)
-    } else {
-      enterRespawnMap()
     }
   })
 
   bus.on('director:done', ({ name }) => {
     if (name === 'caught') {
-      state.set(S.ANCHOR)
-      // 死亡选点只亮小地图：锚点脉冲 + 键鼠选择
-      minimap.beginSelect(world.anchorList, lastAnchorId, (anchor) => {
-        audio.confirm()
-        lastAnchorId = anchor.id
-        state.set(S.WAKEUP)
-        player.teleport(anchor.id)
-        rig.setZone(anchor.zone)
-        rig.snapTo(player.pos, player.yaw)
-        applyZoneFx(anchor.zone)
-        ui.setZone(anchor.label)
-        chaser.despawn()
-        gtaJuice?.despawnGuard?.()
-        director.play('wake_up_map')
-      })
+      openRespawnMap()
       return
     }
     if (name.startsWith('wake_up')) {
       state.set(S.PLAY)
-      bits.reset()
+      // 坐椅苏醒进入 01 班点名流程时不清空 class_sleep 计时器，让 3 秒点名衔接丝滑
+      if (!classroomSeated) bits.reset()
       ui.setPhone(player.phoneUp)
       minimap.endSelect()
       minimap.setMode('normal')
@@ -2022,6 +2078,7 @@ async function main() {
       }
       if (input.once('KeyE')) {
         if (
+          !classroomSeated &&
           !characters.tryTalk() &&
           !classmates.tryTalk() &&
           !tryInteract() &&
@@ -2035,8 +2092,21 @@ async function main() {
       if (input.once('KeyB') && bicycle?.isRiding?.()) bicycle.ringBell()
       if (input.once('KeyP') && !escape && player.zone === 'outdoor') checkin?.openFreePhoto?.()
       if (input.once('KeyG') && !escape) checkin?.toggleGallery?.()
+      if (input.once('KeyH') && !escape) {
+        const clean = document.body.classList.toggle('hud-clean')
+        audio.select()
+        ui.subtitle(
+          {
+            en: clean ? 'Clean demo HUD ON' : 'Clean demo HUD OFF',
+            zh: clean ? '纯净演示画面已开启（再按 H 恢复界面）' : '已恢复操作界面提示',
+            zhOnly: true
+          },
+          1.4
+        )
+      }
       if (input.once('KeyF')) bits.force(player.zone === classroomZone ? 'class_sleep' : 'phone_walk')
       if (input.once('KeyR')) {
+        classroomSeated = false
         bicycle?.dismount?.(true)
         bicycle?.reset?.()
         bits.reset({ keepStars: false })
@@ -2089,8 +2159,14 @@ async function main() {
           gtaJuice?.despawnGuard?.()
         }
       } else if (!photoFrozen && state.is(S.PLAY)) {
-        // 答题面板开着时冻结角色，别在题目后面盲走
-        if (!bits.questionOpen) {
+        // 答题面板开着或尚未下课仍坐在座椅上时冻结行走，答对下课后再起身自由互动
+        if (classroomSeated) {
+          const o = homeroomOrigin()
+          player.pos.set(o.x, o.y + 0.24 + Math.sin(performance.now() * 0.0025) * 0.01, o.z + 1.54)
+          player.prev.copy(player.pos)
+          player.vel.set(0, 0, 0)
+          player.moving = false
+        } else if (!bits.questionOpen) {
           if (bicycle?.isRiding?.()) {
             bicycle.update(simDt, rig.camYaw)
           } else {
@@ -2140,7 +2216,7 @@ async function main() {
       })
       ui.setSprint(player)
       // 靠近 3D 角色 / 同学优先提示聊天，其次是门，再次是贩卖机与校园单车
-      if (!photoFrozen && state.is(S.PLAY) && !bits.questionOpen && !escape) {
+      if (!photoFrozen && state.is(S.PLAY) && !bits.questionOpen && !classroomSeated && !escape) {
         const talk = characters.promptText() || classmates.promptText()
         const near = findInteractable()
         const vendPrompt = vending?.promptText?.() || ''

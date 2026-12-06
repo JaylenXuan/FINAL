@@ -129,7 +129,6 @@ export class Bits {
     // PATCH-v2.1：玩家前方 10m 的 16 点采样，排除建筑和越界
     const from = this.chaser.spawnAhead(this.player, 10)
     this.chaser.spawn(bit.actor.type, 'outdoor', from)
-    this.ui.setZone('Plaza')
   }
 
   /* ---------------- bit 2：教室睡觉被点名 ---------------- */
@@ -187,9 +186,10 @@ export class Bits {
 
     if (choice === correct) {
       const ok = this.lines.CLASS_ANSWER_OK
-      this.ui.subtitle(ok ? { ...ok, zhOnly: true } : ok, 1.8)
+      this.ui.subtitle(ok ? { ...ok, zhOnly: true } : ok, 2.2)
       this.setPhase(bit.id, 'done')
       this.audio.confirm()
+      this.onClassDismissed && this.onClassDismissed()
       return
     }
 

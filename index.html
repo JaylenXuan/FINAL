@@ -446,6 +446,20 @@
     #intro .corner.tr { right: 26px; top: 22px; }
     #intro .corner.bl { left: 26px; bottom: 22px; }
     #intro .corner.br { right: 26px; bottom: 22px; }
+
+    /* ---------- H 键纯净演示模式（隐藏边缘提示条，保留字幕/弹窗/交互提示） ---------- */
+    body.hud-clean #hint,
+    body.hud-clean #sprint,
+    body.hud-clean #hud-top,
+    body.hud-clean #wanted,
+    body.hud-clean .aie-checkin__badge,
+    body.hud-clean .minimap-wrap,
+    body.hud-clean #minimap-wrap,
+    body.hud-clean #minimap {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity .22s ease;
+    }
   </style>
 </head>
 <body>
@@ -455,7 +469,7 @@
 
   <div id="hud">
     <div id="hud-top">
-      <div class="chip"><div id="zone">Plaza</div></div>
+      <div class="chip"><div id="zone">教学楼B 门口</div></div>
     </div>
     <div id="wanted">
       <span class="wlabel">WANTED</span>
@@ -463,18 +477,17 @@
     </div>
     <div id="hint">
       <div class="row">
-        <kbd>W/S</kbd><span>前后</span><kbd>A/D</kbd><span>左右</span><span class="sep"></span>
+        <kbd>WASD</kbd><span>移动</span><span class="sep"></span>
         <kbd>SHIFT</kbd><span>冲刺</span><span class="sep"></span>
-        <kbd>SPACE</kbd><span>跳跃</span><span class="sep"></span>
-        <kbd>E</kbd><span>交互</span><span class="sep"></span>
-        <kbd>TAB</kbd><span>手机</span>
-      </div>
-      <div class="row">
-        <kbd>目标</kbd><span>进入教学楼B，沿走廊找到教室，按 E 进去看看</span>
+        <kbd>E</kbd><span>交互/骑车</span><span class="sep"></span>
+        <kbd>TAB</kbd><span>手机</span><span class="sep"></span>
+        <kbd>M</kbd><span>电台</span>
       </div>
       <div class="row dim">
         <kbd>1-4</kbd><span>传送</span><span class="sep"></span>
-        <kbd>F</kbd><span>触发事件</span><span class="sep"></span>
+        <kbd>P/G</kbd><span>拍照</span><span class="sep"></span>
+        <kbd>H</kbd><span>纯净</span><span class="sep"></span>
+        <kbd>F</kbd><span>演示</span><span class="sep"></span>
         <kbd>R</kbd><span>复位</span>
       </div>
     </div>
@@ -517,21 +530,21 @@
   </div>
 
   <div id="intro" class="show gate">
-    <span class="corner tl">AIE1101 · Final Project</span>
-    <span class="corner tr">Non-official coursework</span>
-    <span class="corner bl">WASD move · Shift sprint · E interact</span>
-    <span class="corner br">BUILD · DEV</span>
-    <div class="kicker">CUHK-Shenzhen · AIE1101</div>
-    <div class="title">CAMPUS</div>
-    <div class="sub">校园沙盒 · Sandbox</div>
+    <span class="corner tl">CUHK-SHENZHEN | AIE1101</span>
+    <span class="corner tr">INTERACTIVE 3D SHOWCASE</span>
+    <span class="corner bl">WASD 移动 / SHIFT 冲刺 / E 交互 / M 电台</span>
+    <span class="corner br">FINAL DEMO 2026</span>
+    <div class="kicker">THE CHINESE UNIVERSITY OF HONG KONG, SHENZHEN</div>
+    <div class="title">CUHKSZ</div>
+    <div class="sub">港中深下园 3D 交互校园沙盒</div>
     <div class="keys">
-      <kbd>W/S</kbd>前后 <kbd>A/D</kbd>左右 <kbd>SHIFT</kbd>冲刺 <kbd>SPACE</kbd>跳跃 <kbd>E</kbd>交互
+      <kbd>WASD</kbd>移动 <kbd>SHIFT</kbd>冲刺 <kbd>E</kbd>交互/骑车 <kbd>TAB</kbd>手机 <kbd>M</kbd>电台 <kbd>H</kbd>纯净画面
     </div>
-    <div class="enter"><i></i>Click or press any key</div>
+    <div class="enter"><i></i>点击画面或按任意键进入校园</div>
   </div>
 
   <div id="wake"></div>
-  <div id="boot"><div class="spinner"></div><div>Loading campus · 正在加载校园</div></div>
+  <div id="boot"><div class="spinner"></div><div>正在加载港中深下园校园</div></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

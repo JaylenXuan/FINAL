@@ -443,7 +443,7 @@ export function createGtaJuice({
     }
     guardChaser.spawn('guard', 'outdoor', from)
     guardChaser.setPatrolBike(true)
-    guardChaser.speed = Boolean(bicycle?.isRiding?.()) ? 10.9 : 6.0
+    guardChaser.speed = Boolean(bicycle?.isRiding?.()) ? 8.8 : 6.0
     guardDeployed = true
     try { audio?.patrolBell?.() } catch { /* ignore */ }
     ui?.subtitle?.({ en: 'Campus security dispatched on patrol bike!', zh: '保卫处已骑巡逻单车增援包抄！' }, 2.4)
@@ -468,7 +468,7 @@ export function createGtaJuice({
     const simDt = opts?.simDt ?? dt
     const stars = Math.max(0, Math.min(3, bits?.stars || 0))
     const playerOnBike = Boolean(bicycle?.isRiding?.())
-    if (chaser) {
+    if (chaser && !busted) {
       const mountPrimary = Boolean(chaser.active && playerOnBike)
       if (mountPrimary && !chaser.onPatrolBike) {
         chaser.setPatrolBike(true)
@@ -480,13 +480,13 @@ export function createGtaJuice({
       } else if (!mountPrimary && chaser.onPatrolBike) {
         chaser.setPatrolBike(false)
       }
-      chaser.speed = mountPrimary ? Math.max(wantedSpeed(stars), 10.6) : wantedSpeed(stars)
+      chaser.speed = mountPrimary ? Math.max(wantedSpeed(stars), 8.2) : wantedSpeed(stars)
     }
     if (!chaser?.active) patrolBikeAnnounced = false
 
     if (stars < 3 || !chaser?.active) {
-      if (guardChaser?.active) guardChaser.despawn()
-      guardDeployed = false
+      if (guardChaser?.active && !busted) guardChaser.despawn()
+      if (!busted) guardDeployed = false
     } else if (canChase && chaser?.active && player?.zone === 'outdoor') {
       spawnGuard()
     }
@@ -507,7 +507,7 @@ export function createGtaJuice({
 
     if (canChase && guardChaser?.active && stars >= 3 && !busted) {
       guardChaser.setPatrolBike(true)
-      guardChaser.speed = playerOnBike ? 10.9 : 6.0
+      guardChaser.speed = playerOnBike ? 8.8 : 6.0
       guardChaser.update(simDt, player.pos, player.zone, {
         peers: chaser?.active ? [chaser] : [],
         targetVel: player.vel,

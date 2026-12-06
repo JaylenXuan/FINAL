@@ -394,7 +394,7 @@ export function createMinimap({ data, world, display = null, onJump = null }) {
       'font-weight': 800,
       'letter-spacing': '.22em'
     }, dynG)
-    title.textContent = 'CHOOSE RESPAWN'
+    title.textContent = '选择重生地点'
     const points = currentSelectPoints()
     for (let i = 0; i < points.length; i++) {
       const p = points[i]
@@ -463,7 +463,7 @@ export function createMinimap({ data, world, display = null, onJump = null }) {
       stroke: 'rgba(6,9,14,.9)',
       'stroke-width': 2.4
     }, dynG)
-    hint.textContent = '↑↓ / 1-4    ENTER / CLICK AGAIN'
+    hint.textContent = '↑↓ / 1-4 选择    ENTER / 再次点击确认'
     tag.style.display = 'none'
     drawFrame()
     paintSelection()
