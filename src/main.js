@@ -185,7 +185,7 @@ async function main() {
   // ?demoSafe=1：低负载模式，像素比压到 1、阴影降 1024，画质略降但帧率更稳
   const demoSafe = params.get('demoSafe') === '1'
   const renderer = new THREE.WebGLRenderer({ antialias: !demoSafe, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, demoSafe ? 1 : 1.5))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, demoSafe ? 1 : 1.25))
   renderer.setSize(window.innerWidth, window.innerHeight)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -235,7 +235,7 @@ async function main() {
   const SUN_OFFSET = sky.sunDir.clone().multiplyScalar(SUN_DIST)
   sun.position.copy(SUN_OFFSET)
   sun.castShadow = true
-  sun.shadow.mapSize.set(demoSafe ? 1024 : 2048, demoSafe ? 1024 : 2048)
+  sun.shadow.mapSize.set(demoSafe ? 1024 : 1536, demoSafe ? 1024 : 1536)
   // 校园模式：阴影窗跟着玩家走（±75m，约 0.07m/texel），
   // 范围收窄后近景门窗/树影更锐；远处不投影也不会整片发黑
   const s = useCampus ? 75 : 26
@@ -1837,6 +1837,7 @@ async function main() {
   const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4']
   const shadowAnchor = new THREE.Vector3(1e9, 0, 1e9)
   const lastShadowPos = new THREE.Vector3(1e9, 0, 1e9)
+  let shadowRefreshTimer = 0
   // R 复位回「当前世界的出生点」：旧切片是广场，校园是校园中心
   const resetAnchorId = classEntrance?.id || (useCampus ? world.anchorList[0].id : 'a_plaza')
 
@@ -2172,18 +2173,24 @@ async function main() {
       dust.update(photoActive ? 0 : realDt)
       minimap.update(player, camera)
       // 阴影窗跟随：玩家每走 3m 平移一次窗口，保持近景 texel 密度
+      let forceShadow = false
       if (player.pos.distanceToSquared(shadowAnchor) > 9) {
         shadowAnchor.copy(player.pos)
+        forceShadow = true
         if (useCampus) {
           sun.target.position.set(player.pos.x, 0, player.pos.z)
           sun.position.copy(sun.target.position).add(SUN_OFFSET)
           sun.target.updateMatrixWorld()
         }
       }
-      // 角色一动就每帧重画 shadow map：修掉“影子追不上人”的延迟
-      const moved = player.pos.distanceToSquared(lastShadowPos) > 1e-4
-      if (moved) lastShadowPos.copy(player.pos)
-      if (moved || chaser.active) renderer.shadowMap.needsUpdate = true
+      // 节流刷新阴影（~8Hz）：角色脚下已有实时软阴影，不再每移动 0.01m 就重画整张全校园阴影贴图
+      shadowRefreshTimer += realDt
+      const moved = player.pos.distanceToSquared(lastShadowPos) > 0.04
+      if (forceShadow || ((moved || chaser.active) && shadowRefreshTimer >= 0.125)) {
+        lastShadowPos.copy(player.pos)
+        shadowRefreshTimer = 0
+        renderer.shadowMap.needsUpdate = true
+      }
       if (selfie) {
         const a = player.yaw + Math.PI + selfieAng
         camera.position.set(

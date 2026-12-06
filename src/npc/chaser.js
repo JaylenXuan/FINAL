@@ -249,6 +249,8 @@ export class Chaser {
     this._loaded = 0
     this._loadErrors = 0
     this._sideView = false
+    this.onPatrolBike = false
+    this.wheelPhase = 0
 
     // 一个 root 管位置，body 内的纸片分层负责朝向镜头和迈腿。
     this.root = new THREE.Group()
@@ -265,6 +267,7 @@ export class Chaser {
     })
 
     this._buildBody()
+    this._buildPatrolBike()
 
     const shadowTex = makeShadowTexture()
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -366,6 +369,90 @@ export class Chaser {
     this.body.add(this.lowerWhole)
 
     this._setLegVisibility(false)
+  }
+
+  /** 保卫处巡逻单车（局部 +Z 为车头）：警用深蓝白涂装 + 旋转双轮 + 车把红蓝交替爆闪灯，零 PointLight */
+  _buildPatrolBike() {
+    const g = new THREE.Group()
+    g.name = 'chaser_patrol_bike'
+    g.visible = false
+
+    const navyMat = new THREE.MeshStandardMaterial({ color: 0x1a3154, roughness: 0.45, metalness: 0.35 })
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf0f4f8, roughness: 0.45, metalness: 0.15 })
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x171a1f, roughness: 0.85, metalness: 0.05 })
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xc5ccd6, roughness: 0.38, metalness: 0.65 })
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.75 })
+
+    const makeWheel = (zPos) => {
+      const wg = new THREE.Group()
+      wg.position.set(0, 0.34, zPos)
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.042, 8, 20), tireMat)
+      tire.rotation.y = Math.PI / 2
+      tire.castShadow = true
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.018, 6, 18), steelMat)
+      rim.rotation.y = Math.PI / 2
+      const spoke1 = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.54, 0.022), steelMat)
+      const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.022, 0.54), steelMat)
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.09, 10), steelMat)
+      hub.rotation.z = Math.PI / 2
+      wg.add(tire, rim, spoke1, spoke2, hub)
+      return wg
+    }
+
+    this.bikeWheelF = makeWheel(0.54)
+    this.bikeWheelR = makeWheel(-0.52)
+    g.add(this.bikeWheelF, this.bikeWheelR)
+
+    const addTube = (p1, p2, r, mat) => {
+      const a = new THREE.Vector3(...p1)
+      const b = new THREE.Vector3(...p2)
+      const dir = b.clone().sub(a)
+      const len = dir.length() || 0.001
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat)
+      mesh.position.copy(a).add(b).multiplyScalar(0.5)
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())
+      mesh.castShadow = true
+      g.add(mesh)
+    }
+
+    // 主三角车架 + 前叉 + 车把
+    addTube([0, 0.34, -0.52], [0, 0.38, -0.02], 0.022, navyMat) // 后下叉
+    addTube([0, 0.34, -0.52], [0, 0.78, -0.14], 0.022, stripeMat) // 后上叉（白色反光条）
+    addTube([0, 0.38, -0.02], [0, 0.86, -0.16], 0.026, navyMat) // 立管
+    addTube([0, 0.38, -0.02], [0, 0.78, 0.42], 0.028, navyMat) // 下管
+    addTube([0, 0.78, -0.14], [0, 0.84, 0.41], 0.024, stripeMat) // 上管（警用白条）
+    addTube([0, 0.34, 0.54], [0, 1.04, 0.37], 0.024, steelMat) // 前叉立柱
+    addTube([-0.28, 1.04, 0.36], [0.28, 1.04, 0.36], 0.02, seatMat) // 车把横杆
+
+    // 车座与车前巡逻标识牌
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.28), seatMat)
+    saddle.position.set(0, 0.89, -0.17)
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.04), navyMat)
+    shield.position.set(0, 0.90, 0.46)
+    const shieldStripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.045), stripeMat)
+    shieldStripe.position.set(0, 0.90, 0.465)
+    g.add(saddle, shield, shieldStripe)
+
+    // 车把顶部红蓝交替巡逻警灯（MeshBasicMaterial 不耗光照）
+    this.bikeBeaconRedMat = new THREE.MeshBasicMaterial({ color: 0xff2644, toneMapped: false })
+    this.bikeBeaconBlueMat = new THREE.MeshBasicMaterial({ color: 0x2a84ff, toneMapped: false })
+    const beaconBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.08), seatMat)
+    beaconBase.position.set(0, 1.09, 0.40)
+    const beaconRed = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.07, 0.075), this.bikeBeaconRedMat)
+    beaconRed.position.set(-0.06, 1.14, 0.40)
+    const beaconBlue = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.07, 0.075), this.bikeBeaconBlueMat)
+    beaconBlue.position.set(0.06, 1.14, 0.40)
+    g.add(beaconBase, beaconRed, beaconBlue)
+
+    this.bikeGroup = g
+    this.root.add(g)
+  }
+
+  setPatrolBike(enabled) {
+    const on = Boolean(enabled)
+    this.onPatrolBike = on
+    if (this.bikeGroup) this.bikeGroup.visible = on
+    if (this.body) this.body.position.y = on ? 0.24 : 0
   }
 
   _setLegVisibility(side) {
@@ -663,8 +750,9 @@ export class Chaser {
       this.avoidTimer = 0.75
     }
 
-    // 跑到玩家身边时步频略微加快，脚步和追逐速度匹配。
+    // 跑到玩家身边时步频略微加快，脚步和追逐速度匹配；骑巡逻单车时同步滚动车轮。
     this.walkPhase += dt * WALK_RATE * (this.speed / CHASER_SPEED)
+    if (this.onPatrolBike) this.wheelPhase += dt * (this.speed / 0.34)
     this.sync()
 
     // 移动和碰撞推出后的精确抓捕判定：骑车时放宽到车身长度，兼顾地形高度差
@@ -695,6 +783,16 @@ export class Chaser {
       : this.facing
     this.root.rotation.y = cameraAngle
     this._chooseView(cameraAngle)
+
+    // 保卫处巡逻单车：世界空间始终对准真实前进方向 this.facing，并滚动双轮、闪烁红蓝警灯
+    if (this.bikeGroup && this.onPatrolBike) {
+      this.bikeGroup.rotation.y = this.facing - cameraAngle
+      if (this.bikeWheelF) this.bikeWheelF.rotation.x = this.wheelPhase
+      if (this.bikeWheelR) this.bikeWheelR.rotation.x = this.wheelPhase
+      const flash = Math.sin(this.totalChaseTime * 15) > 0
+      if (this.bikeBeaconRedMat) this.bikeBeaconRedMat.color.setHex(flash ? 0xff2a48 : 0x4a1018)
+      if (this.bikeBeaconBlueMat) this.bikeBeaconBlueMat.color.setHex(flash ? 0x102854 : 0x3b96ff)
+    }
 
     const s = this.held ? 0 : Math.sin(this.walkPhase)
     const liftL = Math.max(0, s) * LEG_LIFT
@@ -732,6 +830,8 @@ export class Chaser {
     this.totalChaseTime = 0
     this.avoidTimer = 0
     this.walkPhase = 0
+    this.wheelPhase = 0
+    this.setPatrolBike(false)
     this.root.visible = false
   }
 

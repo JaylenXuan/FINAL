@@ -162,6 +162,8 @@ export function createGtaJuice({
   let savedCanvasTransition = ''
   let guardChaser = null
   let guardDeployed = false
+  let patrolBikeAnnounced = false
+  let patrolBellTimer = 0
   let checkedSpots = new Set()
   let lastCheckinDone = 0
   let manualWaypoint = null
@@ -440,8 +442,11 @@ export function createGtaJuice({
       guardDeployed = false
     }
     guardChaser.spawn('guard', 'outdoor', from)
-    guardChaser.speed = 5.3
+    guardChaser.setPatrolBike(true)
+    guardChaser.speed = Boolean(bicycle?.isRiding?.()) ? 10.9 : 6.0
     guardDeployed = true
+    try { audio?.patrolBell?.() } catch { /* ignore */ }
+    ui?.subtitle?.({ en: 'Campus security dispatched on patrol bike!', zh: '保卫处已骑巡逻单车增援包抄！' }, 2.4)
   }
 
   function notifyViolation(reason = 'violation', addStars = 1) {
@@ -462,7 +467,22 @@ export function createGtaJuice({
     const canChase = opts?.canChase ?? true
     const simDt = opts?.simDt ?? dt
     const stars = Math.max(0, Math.min(3, bits?.stars || 0))
-    if (chaser) chaser.speed = wantedSpeed(stars)
+    const playerOnBike = Boolean(bicycle?.isRiding?.())
+    if (chaser) {
+      const mountPrimary = Boolean(chaser.active && playerOnBike)
+      if (mountPrimary && !chaser.onPatrolBike) {
+        chaser.setPatrolBike(true)
+        if (!patrolBikeAnnounced) {
+          patrolBikeAnnounced = true
+          try { audio?.patrolBell?.() } catch { /* ignore */ }
+          ui?.subtitle?.({ en: 'Security mounted a patrol bicycle!', zh: '保卫处已骑巡逻单车追捕！' }, 2.3)
+        }
+      } else if (!mountPrimary && chaser.onPatrolBike) {
+        chaser.setPatrolBike(false)
+      }
+      chaser.speed = mountPrimary ? Math.max(wantedSpeed(stars), 10.6) : wantedSpeed(stars)
+    }
+    if (!chaser?.active) patrolBikeAnnounced = false
 
     if (stars < 3 || !chaser?.active) {
       if (guardChaser?.active) guardChaser.despawn()
@@ -478,6 +498,7 @@ export function createGtaJuice({
       chaser?.abandon?.()
       guardChaser?.despawn?.()
       guardDeployed = false
+      patrolBikeAnnounced = false
       indoorTime = 0
       if (bits) bits.fleeTimer = 0
       bits?.setPhase?.('phone_walk', 'idle')
@@ -485,12 +506,27 @@ export function createGtaJuice({
     }
 
     if (canChase && guardChaser?.active && stars >= 3 && !busted) {
-      guardChaser.speed = 5.3
+      guardChaser.setPatrolBike(true)
+      guardChaser.speed = playerOnBike ? 10.9 : 6.0
       guardChaser.update(simDt, player.pos, player.zone, {
         peers: chaser?.active ? [chaser] : [],
         targetVel: player.vel,
-        onBike: Boolean(bicycle?.isRiding?.())
+        onBike: playerOnBike
       })
+    }
+
+    // 骑巡逻单车的保安靠近 22m 内时每隔 2.6 秒响起急促车铃
+    const anyBikeGuard =
+      (chaser?.active && chaser.onPatrolBike && Math.hypot(chaser.pos.x - player.pos.x, chaser.pos.z - player.pos.z) < 22) ||
+      (guardChaser?.active && guardChaser.onPatrolBike && Math.hypot(guardChaser.pos.x - player.pos.x, guardChaser.pos.z - player.pos.z) < 22)
+    if (canChase && anyBikeGuard && !busted) {
+      patrolBellTimer += dt
+      if (patrolBellTimer >= 2.6) {
+        patrolBellTimer = 0
+        try { audio?.patrolBell?.() } catch { /* ignore */ }
+      }
+    } else {
+      patrolBellTimer = 1.8
     }
   }
 
@@ -545,9 +581,13 @@ export function createGtaJuice({
 
   function playBustedImpact() {
     try {
-      audio?.thud?.()
-      audio?.tone?.(72, 0.52, 'sine', 0.62, 34)
-      audio?.tone?.(146, 0.18, 'sawtooth', 0.11, 54)
+      if (typeof audio?.bustedGta === 'function') {
+        audio.bustedGta()
+      } else {
+        audio?.thud?.()
+        audio?.tone?.(72, 0.52, 'sine', 0.62, 34)
+        audio?.tone?.(146, 0.18, 'sawtooth', 0.11, 54)
+      }
     } catch {
       // 无音频设备时仍保留完整视觉演出。
     }
@@ -595,8 +635,8 @@ export function createGtaJuice({
     }
     if (!busted) return false
     busted.age += dt
-    if (busted.age >= 0.77) bustedEl.classList.add('is-leaving')
-    if (busted.age >= 0.95) finishBusted(true)
+    if (busted.age >= 1.55) bustedEl.classList.add('is-leaving')
+    if (busted.age >= 1.85) finishBusted(true)
     return true
   }
 

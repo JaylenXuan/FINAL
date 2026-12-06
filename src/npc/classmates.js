@@ -58,8 +58,8 @@ export class Classmates {
       if (cm) {
         if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
         cm.faceOffset = 0
-        model.position.set(0, 0, (cm.modelZ || 0) - 0.28 + (id === 'bullA' ? -0.30 : 0) + (id === 'dino' ? -0.20 : 0))
-        model.rotation.set(0, 0, 0)
+        model.position.set(0, 0, 0.08)
+        model.rotation.set(0, Math.PI, 0)
         model.visible = true
         cm.object = model
         cm.group.add(model)
@@ -73,8 +73,7 @@ export class Classmates {
     const slots = [
       { id: 'cm_slot_a', pos: [-3.2, 0, -0.45], modelZ: 0 },
       { id: 'cm_slot_b', pos: [0, 0, -1.15], modelZ: 0 },
-      // 右前排的模型略向前，和桌沿有一点穿插；只把角色本体往后收 0.15m。
-      { id: 'cm_slot_c', pos: [3.2, 0, -0.45], modelZ: 0.15 }
+      { id: 'cm_slot_c', pos: [3.2, 0, -0.45], modelZ: 0 }
     ]
     for (const d of slots) {
       const g = new THREE.Group()
@@ -83,8 +82,8 @@ export class Classmates {
       this.scene.add(g)
       const cm = { ...d, name: '', line: 'CM_1', lines: ['CM_1'], baseRotY: null, faceOffset: 0, group: g, object: null, baseY: oy + d.pos[1], chair: null }
       cm.chair = this._chair()
-      // 外供模型比原来的立牌厚，椅子整体后移，避免手臂/身体插进靠背
-      cm.chair.position.z = -0.30
+      // 椅子与桌面统一朝向黑板/讲台（-Z），靠背在 +Z 侧，避免桌椅与同学坐反
+      cm.chair.position.z = 0
       g.add(cm.chair)
       cm.desk = this._desk()
       g.add(cm.desk)
@@ -106,9 +105,9 @@ export class Classmates {
       if (!zone || !Array.isArray(zone.colliders) || !room.origin) continue
       const [ox, oy, oz] = room.origin
       for (const d of desks) {
-        // 桌面 1.15 x 0.56，位于角色组本地 z=+0.62
+        // 桌面 1.15 x 0.56，朝黑板方向位于角色组本地 z=-0.58
         const cx = ox + d.x
-        const cz = oz + d.z + 0.62
+        const cz = oz + d.z - 0.58
         zone.colliders.push({
           min: new THREE.Vector3(cx - 0.575, oy, cz - 0.28),
           max: new THREE.Vector3(cx + 0.575, oy + 0.74, cz + 0.28)
@@ -164,8 +163,8 @@ export class Classmates {
       if (!proto) return
       cm.object = proto
       cm.faceOffset = 0
-      proto.position.set(0, 0, (cm.modelZ || 0) - 0.28 + (id === 'bullA' ? -0.30 : 0) + (id === 'dino' ? -0.20 : 0))
-      proto.rotation.set(0, 0, 0)
+      proto.position.set(0, 0, 0.08)
+      proto.rotation.set(0, Math.PI, 0)
       proto.visible = true
       cm.group.add(proto)
     })
@@ -420,14 +419,15 @@ export class Classmates {
     const g = new THREE.Group()
     const mat = new THREE.MeshStandardMaterial({ color: 0x3b3f45, roughness: 0.7, metalness: 0.45 })
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 0.56), mat)
-    seat.position.set(0, this.seatH, 0)
+    seat.position.set(0, this.seatH, 0.08)
     seat.castShadow = true
     g.add(seat)
+    // 椅背放在 +Z 侧，让同学背靠椅背、面朝讲台黑板（-Z），与教室内其他课桌完全一致
     const back = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.07), mat)
-    back.position.set(0, this.seatH + 0.36, -0.40)
+    back.position.set(0, this.seatH + 0.36, 0.42)
     back.castShadow = true
     g.add(back)
-    for (const [x, z] of [[-0.24, -0.2], [0.24, -0.2], [-0.24, 0.2], [0.24, 0.2]]) {
+    for (const [x, z] of [[-0.24, -0.12], [0.24, -0.12], [-0.24, 0.28], [0.24, 0.28]]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.055, this.seatH, 0.055), mat)
       leg.position.set(x, this.seatH / 2, z)
       g.add(leg)
@@ -435,18 +435,18 @@ export class Classmates {
     return g
   }
 
-  /** 小课桌：朝镜头一侧放，遮住腿，让立牌/VRM 都像坐在桌前 */
+  /** 小课桌：放在同学身前讲台侧（-Z），与教室内其他桌椅保持同一朝向 */
   _desk() {
     const g = new THREE.Group()
     const wood = new THREE.MeshStandardMaterial({ color: 0xcbb999, roughness: 0.9 })
     const metal = new THREE.MeshStandardMaterial({ color: 0x62656a, roughness: 0.6, metalness: 0.4 })
     const top = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.07, 0.56), wood)
-    top.position.set(0, 0.74, 0.62)
+    top.position.set(0, 0.74, -0.58)
     top.castShadow = true
     top.receiveShadow = true
     g.add(top)
     for (const x of [-0.48, 0.48]) {
-      for (const z of [0.42, 0.82]) {
+      for (const z of [-0.78, -0.38]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.05), metal)
         leg.position.set(x, 0.36, z)
         g.add(leg)
@@ -723,17 +723,24 @@ export class Classmates {
     cm.object.rotation.y = Math.atan2(dx, dz) + (cm.faceOffset || 0)
   }
 
-  _faceCamera(camera) {
+  _faceCamera(camera, dt = 0.016) {
+    const k = 1 - Math.exp(-7 * dt)
     for (const cm of this.list) {
       if (!cm.object) continue
       if (typeof cm.baseRotY === 'number') {
         cm.object.rotation.y = cm.baseRotY + (cm.faceOffset || 0)
         continue
       }
-      // 始终面向玩家：玩家走到哪里，三个同学就转到哪里
-      cm.object.rotation.y =
-        Math.atan2(camera.position.x - cm.group.position.x, camera.position.z - cm.group.position.z) +
-        (cm.faceOffset || 0)
+      const dx = this.player.pos.x - cm.group.position.x
+      const dz = this.player.pos.z - cm.group.position.z
+      const distSq = dx * dx + dz * dz
+      // 默认端正坐好面向黑板/讲台（Math.PI，即 -Z）；当玩家靠近（3.2m 内）或对话时自然转身面向玩家
+      const target =
+        this.talk === cm || distSq < 10.24
+          ? Math.atan2(dx, dz) + (cm.faceOffset || 0)
+          : Math.PI + (cm.faceOffset || 0)
+      const diff = Math.atan2(Math.sin(target - cm.object.rotation.y), Math.cos(target - cm.object.rotation.y))
+      cm.object.rotation.y += diff * k
     }
   }
 
@@ -835,7 +842,7 @@ export class Classmates {
       for (const cm of this.list) {
         if (cm.group.children.length) cm.group.position.y = cm.baseY + Math.sin(t * 1.6 + cm.pos[0]) * 0.012
       }
-      this._faceCamera(camera)
+      this._faceCamera(camera, dt)
     }
 
     // 最近的同学（2m 内）

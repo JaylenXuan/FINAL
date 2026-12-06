@@ -562,12 +562,14 @@ export function buildCampusOSM(data, scene, options = {}) {
     for (const [px, pz] of poly) rMax = Math.max(rMax, Math.hypot(px - wcx, pz - wcz))
     waterPlanes.push({ id: w.id || '', poly, cx: wcx, cz: wcz, r: rMax, level: heightAt(wcx, wcz) })
   }
-  // 水池：中小型狭长镜面池（如扩容后的 w732726579）改用多边形精确压平 addFlatPoly，
-  // 配合 16m 地形网格 + 17m 水平扩展内核，数学保证任何地形三角面都不会在东北尖角刺出水面；大水库保留圆盘平滑缓冲。
+  // 水池：扩容镜面池 w732726579 将整个中央大道 + 国旗廊道 + Teaching B 门前广场（56m 半径）
+  // 统一压平为同一水平建筑台地（w.surface - 0.26），既保证 16m 地形网格绝不刺破池底（surface - 0.24）
+  // 与水面，又彻底消除此前 17m 窄坑造成的广场碗状凹陷与斜墙感；外围 45m 平滑过渡回自然山坡。
   for (const w of waterPlanes) {
     const isMirrorPool = w.id === 'w732726579' || w.r < 90
     w.surface = w.level - (isMirrorPool ? 0.14 : 0.32)
-    if (isMirrorPool) addFlatPoly(w.poly, 22, w.surface - 0.55, w.id === 'w732726579' ? 17 : 8)
+    if (w.id === 'w732726579') addFlatPoly(w.poly, 45, w.surface - 0.26, 56)
+    else if (isMirrorPool) addFlatPoly(w.poly, 22, w.surface - 0.45, 8)
     else addFlatSpot(w.cx, w.cz, w.r + 26, w.surface - 0.05)
   }
   // 运动场要平：跑道建在坡上会变成滑梯
@@ -1223,26 +1225,23 @@ export function buildCampusOSM(data, scene, options = {}) {
     }
     const trunkGeo = mergeGeometries(trunkParts)
 
-    // 多层次树冠：细节 1 的几何 + 5 个错落团块，轮廓不再是两个尖球；
-    // 只增加实例几何的三角形，不增加 draw call，树多也不会卡。
+    // 多层次轻量化树冠：5 个错落低面二十面体（与 avenue / library-gate 统一风格），
+    // 单棵树冠从 480 面压至 100 面，千棵树整体省下 ~38 万三角面，室外 FPS 显著提升。
     const blobs = [
-      [0, 5.45, 0, 2.3],
-      [-1.45, 4.95, 0.25, 1.75],
-      [1.35, 5.0, -0.3, 1.8],
-      [0.15, 6.55, 0.1, 1.65],
-      [-0.55, 5.95, -1.05, 1.4],
-      [0.7, 4.65, 0.95, 1.35]
+      [0, 5.45, 0, 2.35],
+      [-1.4, 4.95, 0.25, 1.78],
+      [1.35, 5.0, -0.3, 1.82],
+      [0.15, 6.5, 0.1, 1.65],
+      [-0.4, 5.5, -1.0, 1.45]
     ]
     const crownParts = blobs.map(([x, y, z, r]) => {
-      // 先合并重复顶点，再做法线平滑：树冠有起伏但不会变成一块块切面
-      const g = mergeVertices(new THREE.IcosahedronGeometry(r, 1), 1e-4)
-      // 沿法线做轻微不规则起伏，避免每棵树都像一个完美的气球
+      const g = mergeVertices(new THREE.IcosahedronGeometry(r, 0), 1e-4)
       const pos = g.attributes.position
       for (let v = 0; v < pos.count; v++) {
         const px = pos.getX(v)
         const py = pos.getY(v)
         const pz = pos.getZ(v)
-        const bump = 1 + 0.07 * Math.sin(px * 3.1 + py * 2.3 + pz * 1.7) + 0.035 * Math.cos(px * 5.2 - pz * 3.4)
+        const bump = 1 + 0.06 * Math.sin(px * 3.1 + py * 2.3 + pz * 1.7) + 0.03 * Math.cos(px * 5.2 - pz * 3.4)
         pos.setXYZ(v, px * bump, py * bump, pz * bump)
       }
       g.computeVertexNormals()
@@ -1283,7 +1282,8 @@ export function buildCampusOSM(data, scene, options = {}) {
       col.offsetHSL((rand() - 0.5) * 0.014, (rand() - 0.5) * 0.04, (rand() - 0.5) * 0.07)
       leaves.setColorAt(i, col)
     })
-    trunk.castShadow = leaves.castShadow = true
+    trunk.castShadow = false
+    leaves.castShadow = true
     leaves.receiveShadow = true
     root.add(trunk, leaves)
     treeCount = treePts.length
