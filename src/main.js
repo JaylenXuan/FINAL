@@ -171,13 +171,13 @@ async function main() {
   const useCampusOsm = !!campusData
   bootMark('json')
 
-  // 题干/选项唯一内容源是 data/lines.json
+  // 题干/选项唯一内容源是 data/lines.json（纯中文显示）
   {
     const q = document.querySelector('#classq .q')
-    if (q && lines.CLASS_Q?.en) q.textContent = lines.CLASS_Q.en
+    if (q && (lines.CLASS_Q?.zh || lines.CLASS_Q?.en)) q.textContent = lines.CLASS_Q.zh || lines.CLASS_Q.en
     document.querySelectorAll('#classq .opt span').forEach((el, i) => {
       const copy = lines[`CLASS_OPT_${i + 1}`]
-      if (copy?.en) el.textContent = copy.en
+      if (copy?.zh || copy?.en) el.textContent = copy.zh || copy.en
     })
   }
 
@@ -1719,7 +1719,7 @@ async function main() {
     state.set(S.CAUGHT)
     const title =
       payload?.reason === 'class'
-        ? lines.WRONG_TITLE?.en || 'WRONG'
+        ? lines.WRONG_TITLE?.zh || '答错'
         : lines.CAUGHT_TITLE?.en || 'CAUGHT'
     const enterRespawnMap = () => {
       minimap.setMode('select')

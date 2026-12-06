@@ -58,7 +58,7 @@ export class Classmates {
       if (cm) {
         if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
         cm.faceOffset = 0
-        model.position.set(0, 0, 0.08)
+        model.position.set(0, 0, cm.seatModelZ ?? 0.04)
         model.rotation.set(0, Math.PI, 0)
         model.visible = true
         cm.object = model
@@ -93,7 +93,7 @@ export class Classmates {
     this._buildRoster()
   }
 
-  /** 三张课桌是角色组的一部分，原先只有模型没有碰撞体，玩家能直接穿过去。 */
+  /** 仅给 01 班的 3 张专属课桌登记碰撞体（其余教室不生成多余桌椅，避免空气墙与穿模）。 */
   _addDeskColliders() {
     const desks = [
       { x: -3.2, z: -0.45 },
@@ -101,13 +101,14 @@ export class Classmates {
       { x: 3.2, z: -0.45 }
     ]
     for (const room of this.rooms) {
+      if (room.id !== 'classroom') continue
       const zone = this.world?.zones?.[room.id]
       if (!zone || !Array.isArray(zone.colliders) || !room.origin) continue
       const [ox, oy, oz] = room.origin
       for (const d of desks) {
-        // 桌面 1.15 x 0.56，朝黑板方向位于角色组本地 z=-0.58
+        // 桌面 1.15 x 0.56，朝黑板方向位于角色组本地 z=-0.64
         const cx = ox + d.x
-        const cz = oz + d.z - 0.58
+        const cz = oz + d.z - 0.64
         zone.colliders.push({
           min: new THREE.Vector3(cx - 0.575, oy, cz - 0.28),
           max: new THREE.Vector3(cx + 0.575, oy + 0.74, cz + 0.28)
@@ -117,8 +118,7 @@ export class Classmates {
   }
 
   _buildRoster() {
-    // 每两张参考图是同一个角色的不同视角，这里各取一个代表 + 大肥鱼。
-    this.rosterIds = ['grubB', 'dino', 'capyA', 'bullA', 'rooA']
+    this.rosterIds = ['dino', 'capyA', 'bullA', 'grubB', 'rooA']
     this.roster = new Map()
     for (const id of this.rosterIds) {
       const g = this._buildCharacter(id)
@@ -128,42 +128,57 @@ export class Classmates {
     }
   }
 
+  /**
+   * 固定两间教室放 5 位不重复同学，其余 6 间保持空旷整洁：
+   * - 01 班（classroom）：奶龙 + 水豚噜噜 + 牛来（3 人，用专属前排桌椅）
+   * - 03 班（classroom_3）：奶蛙 + 美团袋鼠团团（2 人，直接落座在教室原有课桌椅上，零重叠穿模）
+   */
   _assignRoom(room) {
     if (!room) return
-    // 5 组参考图（每组 2 张是同一个角色的 360° 视角）+ 大肥鱼，共 6 个角色。
-    // 每间教室从这 6 个里随机抽 3 个。
-    const ids = [...this.rosterIds]
-    for (let i = ids.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    const ROOM_CAST = {
+      classroom: [
+        { id: 'dino', pos: [-3.2, 0, -0.45], lines: ['CM_1', 'CM_1B', 'CM_1C'], ownFurniture: true, seatModelZ: 0.04 },
+        { id: 'capyA', pos: [0, 0, -1.15], lines: ['CM_2', 'CM_2B', 'CM_2C'], ownFurniture: true, seatModelZ: 0.04 },
+        { id: 'bullA', pos: [3.2, 0, -0.45], lines: ['CM_3', 'CM_3B', 'CM_3C'], ownFurniture: true, seatModelZ: 0.04 }
+      ],
+      classroom_3: [
+        { id: 'grubB', pos: [-2.6, 0, -0.66], lines: ['CM_4', 'CM_4B'], ownFurniture: false, seatModelZ: -0.02 },
+        { id: 'rooA', pos: [2.6, 0, -0.66], lines: ['CM_5', 'CM_5B'], ownFurniture: false, seatModelZ: -0.02 }
+      ]
     }
-    const picks = ids.slice(0, 3)
+    const cast = ROOM_CAST[room.id] || []
+    const [ox, oy, oz] = room.origin
     this.list.forEach((cm, i) => {
-      const id = picks[i]
-      if (!id) return
+      const spec = cast[i]
       if (cm.object && cm.object.parent) cm.object.parent.remove(cm.object)
-      cm.character = id
-      cm.name = this._characterName(id)
-      cm.kind = id === 'whale' ? 'vrm' : 'roster'
+      cm.object = null
+      cm.character = null
       cm.vrm = null
-      if (id === 'whale') {
-        // 大肥鱼/鲸鱼娘沿用原来的 VRM，只加载一次，切教室时缓存复用。
-        if (this.whaleScene) {
-          cm.object = this.whaleScene
-          cm.group.add(this.whaleScene)
-          cm.vrm = this.whaleVrm
-        } else {
-          cm.object = this._placeholder()
-          cm.group.add(cm.object)
-          this._loadWhale(cm)
-        }
+      if (!spec) {
+        cm.activeSlot = false
+        cm.group.visible = false
         return
       }
-      const proto = this.roster.get(id)
+      cm.activeSlot = true
+      cm.character = spec.id
+      cm.name = this._characterName(spec.id)
+      cm.kind = 'roster'
+      cm.line = spec.lines[0]
+      cm.lines = spec.lines
+      cm.lineIndex = 0
+      cm.seatModelZ = spec.seatModelZ
+      cm.pos = spec.pos
+      cm.baseY = oy
+      cm.group.position.set(ox + spec.pos[0], oy, oz + spec.pos[2])
+      cm.group.visible = true
+      if (cm.chair) cm.chair.visible = spec.ownFurniture
+      if (cm.desk) cm.desk.visible = spec.ownFurniture
+
+      const proto = this.roster.get(spec.id)
       if (!proto) return
       cm.object = proto
       cm.faceOffset = 0
-      proto.position.set(0, 0, 0.08)
+      proto.position.set(0, 0, spec.seatModelZ)
       proto.rotation.set(0, Math.PI, 0)
       proto.visible = true
       cm.group.add(proto)
@@ -422,9 +437,9 @@ export class Classmates {
     seat.position.set(0, this.seatH, 0.08)
     seat.castShadow = true
     g.add(seat)
-    // 椅背放在 +Z 侧，让同学背靠椅背、面朝讲台黑板（-Z），与教室内其他课桌完全一致
+    // 椅背放在 +Z 侧（+0.48留足安全间隙），让同学背靠椅背、面朝讲台黑板（-Z），转身也不穿椅背
     const back = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.07), mat)
-    back.position.set(0, this.seatH + 0.36, 0.42)
+    back.position.set(0, this.seatH + 0.36, 0.48)
     back.castShadow = true
     g.add(back)
     for (const [x, z] of [[-0.24, -0.12], [0.24, -0.12], [-0.24, 0.28], [0.24, 0.28]]) {
@@ -435,18 +450,18 @@ export class Classmates {
     return g
   }
 
-  /** 小课桌：放在同学身前讲台侧（-Z），与教室内其他桌椅保持同一朝向 */
+  /** 小课桌：放在同学身前讲台侧（-0.64留足防穿模间隙），与教室内其他桌椅保持同一朝向 */
   _desk() {
     const g = new THREE.Group()
     const wood = new THREE.MeshStandardMaterial({ color: 0xcbb999, roughness: 0.9 })
     const metal = new THREE.MeshStandardMaterial({ color: 0x62656a, roughness: 0.6, metalness: 0.4 })
     const top = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.07, 0.56), wood)
-    top.position.set(0, 0.74, -0.58)
+    top.position.set(0, 0.74, -0.64)
     top.castShadow = true
     top.receiveShadow = true
     g.add(top)
     for (const x of [-0.48, 0.48]) {
-      for (const z of [-0.78, -0.38]) {
+      for (const z of [-0.84, -0.44]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.05), metal)
         leg.position.set(x, 0.36, z)
         g.add(leg)
@@ -750,10 +765,12 @@ export class Classmates {
     this._facePlayer(cm)
     this.audio.select()
     const keys = cm.lines && cm.lines.length ? cm.lines : [cm.line]
-    const key = keys[cm.lineIndex % keys.length]
+    const key = keys[(cm.lineIndex || 0) % keys.length]
     cm.lineIndex = ((cm.lineIndex || 0) + 1) % keys.length
-    this.ui.subtitle(this.lines[key], 3)
-    this._bubble(`…`)
+    const entry = this.lines[key]
+    const textZh = entry?.zh || entry?.en || '……'
+    this.ui.subtitle({ en: '', zh: `${cm.name}：${textZh}`, zhOnly: true }, 3.4)
+    this._bubble(textZh)
   }
 
   endTalk() {
@@ -830,27 +847,28 @@ export class Classmates {
     }
 
     const visible = !!this.currentRoom
-    for (const cm of this.list) cm.group.visible = visible
+    for (const cm of this.list) cm.group.visible = visible && Boolean(cm.activeSlot)
 
     if (visible) {
       // 鲸鱼娘的 VRM 需要每帧 update（spring bone / lookAt 用）
       for (const cm of this.list) {
-        if (cm.vrm) cm.vrm.update(dt)
+        if (cm.activeSlot && cm.vrm) cm.vrm.update(dt)
       }
-      // 轻微呼吸浮动
+      // 轻微呼吸浮动（仅浮动角色本体，不让课桌椅子跟着上下飘）
       const t = performance.now() / 1000
       for (const cm of this.list) {
-        if (cm.group.children.length) cm.group.position.y = cm.baseY + Math.sin(t * 1.6 + cm.pos[0]) * 0.012
+        if (cm.activeSlot && cm.object) cm.object.position.y = Math.sin(t * 1.6 + cm.pos[0]) * 0.01
       }
       this._faceCamera(camera, dt)
     }
 
-    // 最近的同学（2m 内）
+    // 最近的同学（2.2m 内，且仅限当前教室激活席位）
     this.nearest = null
     if (visible && this.canTalk) {
       let best = null
-      let bestD = 4
+      let bestD = 4.84
       for (const cm of this.list) {
+        if (!cm.activeSlot || !cm.object) continue
         const dx = cm.group.position.x - this.player.pos.x
         const dz = cm.group.position.z - this.player.pos.z
         const d = dx * dx + dz * dz

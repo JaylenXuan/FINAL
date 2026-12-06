@@ -161,7 +161,8 @@ export class Bits {
   askQuestion(bit) {
     this.timers.set(bit.id, 0)
     this.setPhase(bit.id, 'question')
-    this.ui.subtitle(this.lines.CLASS_WAKE, 1.6)
+    const wake = this.lines.CLASS_WAKE
+    this.ui.subtitle(wake ? { ...wake, zhOnly: true } : wake, 1.8)
     this.questionOpen = true
     this.answerWait = 0
     this.ui.showQuestion(true)
@@ -185,14 +186,16 @@ export class Bits {
     this.ui.showQuestion(false)
 
     if (choice === correct) {
-      this.ui.subtitle(this.lines.CLASS_ANSWER_OK, 1.6)
+      const ok = this.lines.CLASS_ANSWER_OK
+      this.ui.subtitle(ok ? { ...ok, zhOnly: true } : ok, 1.8)
       this.setPhase(bit.id, 'done')
       this.audio.confirm()
       return
     }
 
     this.addStar(bit.outcome.starsPerWrong || 1)
-    this.ui.subtitle(this.lines.CLASS_WRONG, 1.2)
+    const wrong = this.lines.CLASS_WRONG
+    this.ui.subtitle(wrong ? { ...wrong, zhOnly: true } : wrong, 1.4)
     // 一错直接除名：不再回 idle 循环（bits.json threshold = 1）
     this.setPhase(bit.id, 'done')
     this.bus.emit('death', { line: bit.outcome.line, reason: 'class' })

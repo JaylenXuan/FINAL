@@ -1505,11 +1505,7 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
       addWallClock(ox, oy + 3.58, oz - d / 2 + 0.15, 0)
     }
 
-    if (!isHero) continue
-
-    /* ---------- 以下仅 01 班演示主教室高精细节 ---------- */
-
-    // 1) 暖灰水磨石 / 木纹复合地砖（覆盖在 y = 0.016，干净遮住旧半透地毯色块，无 Z-fighting）
+    // 1) 全 8 间教室统一铺设暖灰水磨石 / 木纹复合地砖（彻底告别 02–08 班素灰毛坯地面）
     B.classFloor.push(
       makePlane(w - 0.24, d - 0.24, ox, oy + 0.016, oz, {
         rotX: -Math.PI / 2,
@@ -1517,18 +1513,14 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
       })
     )
 
-    // 2) 上半段暖白乳胶漆墙面覆层（内壁内侧 2cm，彻底去除灰盒感）
+    // 2) 全 8 间教室统一暖白乳胶漆墙面 + 后墙吸音木格栅（去除灰盒感）
     const upperY = oy + 1.11 + (h - 1.15) / 2
     const upperH = h - 1.15
     const innerX = w / 2 - 0.13
     const innerZ = d / 2 - 0.13
-    // 前墙上半段
     B.plaster.push(makePlane(w - 0.26, upperH, ox, upperY, oz - innerZ, { rotY: 0, uvRepeat: [3, 1] }))
-    // 右墙上半段
     B.plaster.push(makePlane(d - 0.26, upperH, ox + innerX, upperY, oz, { rotY: -Math.PI / 2, uvRepeat: [2.5, 1] }))
-    // 后墙门洞上方过梁饰面
     B.plaster.push(makePlane(2.4, h - 2.46, ox, oy + 2.46 + (h - 2.46) / 2, oz + innerZ, { rotY: Math.PI, uvRepeat: [1, 0.5] }))
-    // 后墙两侧暖白上沿背景
     for (const sx of [-1, 1]) {
       const segW = innerX - 1.18
       B.plaster.push(
@@ -1539,7 +1531,7 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
       )
     }
 
-    // 3) 后墙吸音木格栅条（深灰吸音毡背板 + 竖向暖橡木条，严格避开门洞 x ∈ [-1.18, 1.18]）
+    // 3) 后墙吸音木格栅条（严格避开门洞 x ∈ [-1.18, 1.18]）
     const slatH = 2.66
     const slatY = oy + 1.13 + slatH / 2
     for (const sx of [-1, 1]) {
@@ -1547,16 +1539,102 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
       const xMax = sx < 0 ? -1.32 : 4.72
       const panelW = xMax - xMin
       const panelCx = (xMin + xMax) / 2
-      // 深灰吸音毡衬底
       pushColorBox(panelW, slatH, 0.012, ox + panelCx, slatY, oz + innerZ - 0.01, 0x2f333a)
-      // 竖向木格栅条
-      const step = 0.145
+      const step = isHero ? 0.145 : 0.22
       for (let lx = xMin + 0.07; lx <= xMax - 0.05; lx += step) {
         B.wood.push(makeBox(0.046, slatH, 0.026, ox + lx, slatY, oz + innerZ - 0.026, 0, 0, 0, 1.4))
       }
-      // 吸音格栅上下收边木条
       B.wood.push(makeBox(panelW + 0.04, 0.04, 0.034, ox + panelCx, slatY + slatH / 2 + 0.02, oz + innerZ - 0.024, 0, 0, 0, 1.4))
     }
+
+    // 3.5) 全教室通用精致角落：右前角绿植盆栽 + 右后靠墙暖木储物书柜（带彩色书脊）+ 右墙校园主题挂画
+    {
+      // 右前角陶瓷盆栽（避开讲台与右前排座位）
+      const px = ox + innerX - 0.48
+      const pz = oz - innerZ + 0.56
+      pushColorCyl(0.22, 0.16, 0.36, 12, px, oy + 0.19, pz, 0xe8e2d8)
+      pushColorCyl(0.19, 0.19, 0.04, 12, px, oy + 0.36, pz, 0x4d3a2a)
+      pushColorCyl(0.03, 0.045, 0.52, 8, px, oy + 0.62, pz, 0x6b4f35)
+      pushColorBox(0.46, 0.42, 0.46, px, oy + 0.96, pz, 0x4b7d42, 0.35)
+      pushColorBox(0.34, 0.32, 0.34, px - 0.08, oy + 1.24, pz + 0.04, 0x5c9150, -0.42)
+      pushColorBox(0.28, 0.26, 0.28, px + 0.12, oy + 0.84, pz - 0.08, 0x3e6b36, 0.6)
+
+      // 右后贴墙暖木矮书柜（深 0.36m 紧贴右墙，零阻挡走道）
+      const bx = ox + innerX - 0.20
+      const bz = oz + 1.95
+      B.wood.push(makeBox(0.36, 1.18, 1.56, bx, oy + 0.60, bz, 0, 0, 0, 1.2))
+      pushColorBox(0.32, 0.96, 1.44, bx - 0.03, oy + 0.62, bz, 0x3a322a)
+      B.wood.push(makeBox(0.34, 0.03, 1.48, bx - 0.02, oy + 0.62, bz, 0, 0, 0, 1.2))
+      // 书架两层彩色书脊
+      const bookCols = [0x5b2c6f, 0x2f5f87, 0xc97b42, 0x487a52, 0x8f3d48, 0xd4a43b, 0x3c6b78]
+      for (let k = 0; k < 10; k++) {
+        const bzz = bz - 0.56 + k * 0.12
+        const bh = 0.24 + (k % 3) * 0.05
+        pushColorBox(0.20, bh, 0.055, bx - 0.05, oy + 0.64 + bh / 2, bzz, bookCols[k % bookCols.length])
+        if (k % 2 === 0) {
+          pushColorBox(0.20, 0.22, 0.06, bx - 0.05, oy + 0.25, bzz + 0.03, bookCols[(k + 3) % bookCols.length])
+        }
+      }
+
+      // 右墙挂 2 幅港中深校园海报（复用已合批走廊海报图集，零新增 draw call）
+      const posterUvs = [
+        [0.005, 0.505, 0.495, 0.995],
+        [0.505, 0.505, 0.995, 0.995],
+        [0.005, 0.005, 0.495, 0.495],
+        [0.505, 0.005, 0.995, 0.995]
+      ]
+      const seedIdx = Number((id.match(/\d+/) || [1])[0])
+      for (let pi = 0; pi < 2; pi++) {
+        const pzPos = oz - 0.9 + pi * 1.9
+        const uv = posterUvs[(seedIdx + pi) % posterUvs.length]
+        B.posters.push(makePlane(1.1, 1.28, ox + innerX - 0.03, oy + 2.02, pzPos, { rotY: -Math.PI / 2, uvRect: uv }))
+        B.aluminum.push(makeBox(0.03, 1.34, 1.16, ox + innerX - 0.015, oy + 2.02, pzPos))
+      }
+    }
+
+    // 4) 天花板中央空调风口（全 8 间统一标配）
+    for (const acZ of [-1.65, 1.95]) {
+      const ax = ox
+      const az = oz + acZ
+      const ay = oy + h - 0.02
+      B.whiteFixture.push(makeBox(0.64, 0.03, 0.64, ax, ay, az))
+      pushColorBox(0.48, 0.014, 0.48, ax, ay - 0.012, az, 0x30363e)
+      B.whiteFixture.push(makeBox(0.42, 0.02, 0.42, ax, ay - 0.015, az))
+    }
+
+    if (!isHero) {
+      // 02–08 间主题教室：补齐前墙深绿双联大黑板 + 铝框 + 木质粉笔槽 + 桌面点缀（03 班避让前排两位同学）
+      const cbW = 2.65
+      const cbH = 1.36
+      const cbY = oy + 1.88
+      const cbZ = oz - innerZ + 0.025
+      const boards = id === 'classroom_2'
+        ? [{ cx: -2.85, uvRect: [0.005, 0.005, 0.495, 0.995] }, { cx: 2.85, uvRect: [0.505, 0.005, 0.995, 0.995] }]
+        : [{ cx: -1.42, uvRect: [0.005, 0.005, 0.495, 0.995] }, { cx: 1.42, uvRect: [0.505, 0.005, 0.995, 0.995] }]
+      for (const bd of boards) {
+        const bx = ox + bd.cx
+        B.chalkboard.push(makePlane(cbW, cbH, bx, cbY, cbZ + 0.012, { rotY: 0, uvRect: bd.uvRect }))
+        B.aluminum.push(makeBox(cbW + 0.06, 0.036, 0.03, bx, cbY + cbH / 2 + 0.016, cbZ))
+        B.aluminum.push(makeBox(cbW + 0.06, 0.036, 0.03, bx, cbY - cbH / 2 - 0.016, cbZ))
+        for (const sx of [-1, 1]) {
+          B.aluminum.push(makeBox(0.036, cbH + 0.036, 0.03, bx + sx * (cbW / 2 + 0.018), cbY, cbZ))
+        }
+        B.wood.push(makeBox(cbW + 0.05, 0.04, 0.09, bx, cbY - cbH / 2 - 0.04, cbZ + 0.045, 0, 0, 0, 1.0))
+        pushColorBox(0.13, 0.036, 0.055, bx + 0.42, cbY - cbH / 2 - 0.002, cbZ + 0.055, 0x3b4d63)
+      }
+      // 03 社团活动室后排桌点缀笔记本、课本和水杯，增强生活感
+      if (id === 'classroom_3') {
+        const dY3 = oy + 0.755
+        addLaptop(ox - 2.65, dY3, oz + 1.56, 0.16, 0.9, 0x3d4450)
+        addCup(ox - 2.18, dY3, oz + 1.66, 0xe07a5f, true)
+        addOpenBook(ox + 2.52, dY3, oz + 1.58, -0.14, 0x5b2c6f)
+        addCup(ox + 2.96, dY3, oz + 1.50, 0x5c9ead, false)
+        addClosedBook(ox + 0.06, dY3, oz + 2.78, 0.24, 0.028, 0.18, 0.1, 0xc97b42)
+      }
+      continue
+    }
+
+    /* ---------- 以下仅 01 班演示主教室专属投影大屏、讲台道具与桌面细节 ---------- */
 
     // 4) 讲台区视觉焦点：吊装电动投影大屏「CUHK(SZ) AIE1101 期末展示」（z = -3.18，位于旧黑板前 3.5cm，零遮挡）
     const scrW = 3.04
@@ -1615,20 +1693,7 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
     addClosedBook(ox + 0.68, podY, oz - 3.04, 0.26, 0.032, 0.20, -0.18, 0x5b2c6f)
     addClosedBook(ox + 0.66, podY + 0.032, oz - 3.03, 0.22, 0.018, 0.17, 0.08, 0x2f5f7c)
 
-    // 7) 天花板：2 个白色中央空调风口 + 1 台吊装投影仪
-    for (const acZ of [-1.65, 1.95]) {
-      const ax = ox
-      const az = oz + acZ
-      const ay = oy + h - 0.02
-      // 白色外框 + 内部深色风道底 + 两圈阶梯白色百叶格栅
-      B.whiteFixture.push(makeBox(0.64, 0.03, 0.64, ax, ay, az))
-      pushColorBox(0.48, 0.014, 0.48, ax, ay - 0.012, az, 0x30363e)
-      B.whiteFixture.push(makeBox(0.42, 0.02, 0.42, ax, ay - 0.015, az))
-      pushColorBox(0.28, 0.014, 0.28, ax, ay - 0.02, az, 0x30363e)
-      B.whiteFixture.push(makeBox(0.20, 0.02, 0.20, ax, ay - 0.022, az))
-    }
-
-    // 吊装投影仪（正对大屏 z = -3.18）
+    // 7) 吊装投影仪（正对大屏 z = -3.18；空调风口已全 8 间统一铺设）
     {
       const px = ox
       const py = oy + 3.60

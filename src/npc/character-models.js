@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
  * 这里额外在屁股后面补一个小尾巴。
  */
 const ASSETS = {
+  dino: { url: '/models/characters/nailong-clean.glb', type: 'glb', height: 1.06, color: null, rotY: Math.PI / 2 },
   grubB: { url: '/models/characters/naiwa-single.glb', type: 'glb', height: 1.02, color: null, rotY: Math.PI / 2 },
   capyA: { url: '/models/characters/hippo-new.glb', type: 'glb', height: 1.04, color: null, rotY: -Math.PI / 2, stripBase: true },
   bullA: { url: '/models/characters/plush-new.glb', type: 'glb', height: 1.10, color: null, rotY: -Math.PI / 2 },

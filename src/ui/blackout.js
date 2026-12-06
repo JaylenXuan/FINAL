@@ -13,6 +13,8 @@ export class Blackout {
   }
 
   setBlack(v) {
+    this.titleEl.textContent = ''
+    this.subEl.textContent = ''
     this.el.style.transitionDuration = '0s'
     this.el.style.opacity = String(v)
     this.el.classList.toggle('show', v > 0.5)
@@ -37,6 +39,8 @@ export class Blackout {
   }
 
   clearBlack(seconds = 0.3) {
+    this.titleEl.textContent = ''
+    this.subEl.textContent = ''
     this.el.style.transitionDuration = `${seconds}s`
     this.el.style.opacity = '0'
     this.el.classList.remove('show')

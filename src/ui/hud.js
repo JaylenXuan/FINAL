@@ -64,11 +64,16 @@ export class HUD {
     this.introEl.classList.add('hide')
   }
 
-  // line: { en, zh }，来自 lines.json；2 秒后自动收
+  // line: { en, zh, zhOnly }，来自 lines.json；纯中文互动时直接主行展示中文
   subtitle(line, dur = 2) {
     if (!line) return
-    this.subEn.textContent = line.en || ''
-    this.subZh.textContent = line.zh || ''
+    if (line.zhOnly && line.zh) {
+      this.subEn.textContent = line.zh
+      this.subZh.textContent = ''
+    } else {
+      this.subEn.textContent = line.en || ''
+      this.subZh.textContent = line.zh || ''
+    }
     this.subEl.classList.add('show')
     this.subTimer = dur
   }
