@@ -364,11 +364,12 @@ export function buildStudentCentre(scene, { heightAt } = {}) {
       pos: new THREE.Vector3(bx + Math.sin(ANGLE + 0.38) * 1.1, H(bx, bz), bz + Math.cos(ANGLE + 0.38) * 1.1),
       radius: 3.4,
       label: '查看百团招新公告栏',
-      onInteract: ({ ui, audio }) => {
+      onInteract: ({ ui, audio, todo }) => {
         audio?.select?.()
         const text = notices[noticeIdx % notices.length]
         noticeIdx++
         ui?.subtitle?.({ en: text, zh: text, zhOnly: true }, 3.4)
+        todo?.complete?.('club')
       }
     }
   ]

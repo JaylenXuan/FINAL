@@ -393,11 +393,11 @@ export const LANDMARKS = Object.freeze({
     }),
     Object.freeze({
       id: 'flag_welcome',
-      title: '镜面水池与国旗走廊',
-      subtitle: 'Welcome 紫幅与湖面实时倒影',
-      x: -318.0,
-      z: -124.0,
-      radius: 6.5
+      title: '镜面水池与紫金皮划艇',
+      subtitle: '国旗走廊 Welcome 倒影与水上皮划艇',
+      x: -313.8,
+      z: -130.8,
+      radius: 7.2
     })
   ]),
 

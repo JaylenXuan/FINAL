@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 /**
  * 95m+ 扩容镜面水池（OSM w732726579 / layout.LANDMARKS.MIRROR_POOL.expandedPoly）
@@ -1166,14 +1167,118 @@ export function buildMirrorPool(scene, { layout, heightAt, waterPoly, waterSurfa
   if (plazaMesh) group.add(plazaMesh)
   for (const g of plazaGeos) g.dispose()
 
+  /* ---------- 6.5 水面动态漂浮：港中深紫金皮划艇 + 双头船桨（1 Draw Call，零碰撞风险，紧邻水岸打卡点） ---------- */
+  const kayakGroup = new THREE.Group()
+  kayakGroup.name = 'mirror_pool_kayak'
+  const kayakBaseY = surfaceY + 0.06
+  kayakGroup.position.set(-318.2, kayakBaseY, -135.4)
+  kayakGroup.rotation.y = (layout?.LANDMARKS?.AVENUE?.rotY || 0) + 0.22
+  {
+    const kGeos = []
+    const addK = (geo, hex) => {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone()
+      geo.dispose()
+      if (!g.attributes.normal) g.computeVertexNormals()
+      for (const k of Object.keys(g.attributes)) {
+        if (k !== 'position' && k !== 'normal') g.deleteAttribute(k)
+      }
+      const c = new THREE.Color(hex)
+      const n = g.attributes.position.count
+      const cols = new Float32Array(n * 3)
+      for (let i = 0; i < n; i++) {
+        cols[i * 3] = c.r
+        cols[i * 3 + 1] = c.g
+        cols[i * 3 + 2] = c.b
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+      kGeos.push(g)
+    }
+
+    // 流线型船体（亮皇家紫金艇身 + 尖头船首与船尾）
+    const midHull = new THREE.CylinderGeometry(0.37, 0.33, 1.85, 14)
+    midHull.rotateX(Math.PI / 2)
+    midHull.scale(1.06, 0.58, 1.0)
+    midHull.translate(0, 0.10, 0)
+    addK(midHull, 0x7d3db8)
+
+    for (const sz of [-1, 1]) {
+      const tip = new THREE.ConeGeometry(0.37, 1.22, 14)
+      tip.rotateX(sz > 0 ? Math.PI / 2 : -Math.PI / 2)
+      tip.scale(1.06, 0.58, 1.0)
+      tip.translate(0, 0.11, sz * 1.53)
+      addK(tip, sz > 0 ? 0xf6c94c : 0x9452d4)
+    }
+
+    // 船身两侧耀金拉花腰线 + 白色船缘饰条
+    for (const sx of [-1, 1]) {
+      const stripe = new THREE.BoxGeometry(0.036, 0.075, 2.38)
+      stripe.translate(sx * 0.365, 0.15, 0)
+      addK(stripe, 0xffd257)
+      const trim = new THREE.BoxGeometry(0.028, 0.03, 2.05)
+      trim.translate(sx * 0.34, 0.21, 0)
+      addK(trim, 0xf7f4ec)
+    }
+
+    // 黑色座舱围沿 + 暖金靠背
+    const rim = new THREE.TorusGeometry(0.31, 0.042, 8, 18)
+    rim.rotateX(Math.PI / 2)
+    rim.scale(0.86, 1.45, 1.0)
+    rim.translate(0, 0.27, -0.05)
+    addK(rim, 0x262b36)
+
+    const cockpitWell = new THREE.CylinderGeometry(0.25, 0.23, 0.08, 12)
+    cockpitWell.scale(0.86, 1.0, 1.42)
+    cockpitWell.translate(0, 0.22, -0.05)
+    addK(cockpitWell, 0x343a47)
+
+    const backrest = new THREE.BoxGeometry(0.38, 0.24, 0.065)
+    backrest.rotateX(-0.22)
+    backrest.translate(0, 0.33, -0.37)
+    addK(backrest, 0xf6c94c)
+
+    // 斜搭在座舱上的双头皮划艇船桨（亮金桨叶）
+    const shaft = new THREE.CylinderGeometry(0.02, 0.02, 2.45, 8)
+    shaft.rotateZ(Math.PI / 2)
+    shaft.rotateY(0.35)
+    shaft.translate(0, 0.34, 0.14)
+    addK(shaft, 0xded9cf)
+    for (const s of [-1, 1]) {
+      const blade = new THREE.BoxGeometry(0.48, 0.022, 0.165)
+      blade.rotateX(s * 0.28)
+      blade.rotateY(0.35)
+      blade.translate(s * 1.15 * Math.cos(0.35), 0.34, 0.14 - s * 1.15 * Math.sin(0.35))
+      addK(blade, 0xffd257)
+    }
+
+    // 使用 BufferGeometryUtils.mergeGeometries 完整保留顶点 color 属性（避免 mergeMaterialGeos 剥离 color 变黑）
+    const mergedKayak = mergeGeometries(kGeos, false)
+    for (const g of kGeos) g.dispose()
+    if (mergedKayak) {
+      const kayakMesh = new THREE.Mesh(
+        mergedKayak,
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.12 })
+      )
+      kayakMesh.name = 'mirror_pool_kayak_mesh'
+      kayakMesh.castShadow = true
+      kayakMesh.receiveShadow = true
+      kayakGroup.add(kayakMesh)
+    }
+  }
+  group.add(kayakGroup)
+
   scene.add(group)
 
-  /* ---------- 7. 帧更新：微涟漪法线贴图缓慢滚动 ---------- */
+  /* ---------- 7. 帧更新：微涟漪法线贴图缓慢滚动 + 紫金皮划艇轻柔水波起伏 ---------- */
+  let kayakTime = 0
   const update = (dt = 0) => {
     if (!Number.isFinite(dt) || dt <= 0) return
     const clamped = Math.min(dt, 0.1)
     rippleNormalTex.offset.x = (rippleNormalTex.offset.x + clamped * 0.014) % 1
     rippleNormalTex.offset.y = (rippleNormalTex.offset.y + clamped * 0.009) % 1
+    kayakTime += clamped
+    kayakGroup.position.y = kayakBaseY + Math.sin(kayakTime * 1.85) * 0.025
+    kayakGroup.rotation.z = Math.sin(kayakTime * 1.35) * 0.036
+    kayakGroup.rotation.x = Math.cos(kayakTime * 1.05) * 0.018
   }
 
   return {

@@ -282,232 +282,92 @@ function createPlasterWallTextures() {
   }
 }
 
-/** 1024×512 高清「CUHK(SZ) AIE1101 期末展示」投影大屏 */
+/** 1024×512 03 社团活动室「港中深社团涂鸦白板 & 拼单计划墙」 */
 function createProjectionScreenTexture() {
   const W = 1024
   const H = 512
   const { cv, ctx: x } = makeCanvas(W, H)
 
-  // 明亮清爽的演示幻灯片底色
-  const bg = x.createLinearGradient(0, 0, W, H)
-  bg.addColorStop(0, '#fcfbfe')
-  bg.addColorStop(0.55, '#f6f3fa')
-  bg.addColorStop(1, '#ede8f5')
-  x.fillStyle = bg
+  // 明亮磁吸白板底色 + 细网格
+  x.fillStyle = '#faf8f2'
   x.fillRect(0, 0, W, H)
+  x.strokeStyle = 'rgba(130, 140, 160, 0.12)'
+  x.lineWidth = 1
+  for (let gx = 32; gx < W; gx += 32) {
+    x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke()
+  }
+  for (let gy = 32; gy < H; gy += 32) {
+    x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke()
+  }
 
-  // 港中深紫白配色页眉
+  // 顶部手绘感紫金社团横幅
   const hdr = x.createLinearGradient(0, 0, W, 0)
-  hdr.addColorStop(0, '#4c1d6e')
-  hdr.addColorStop(0.7, '#642c8a')
-  hdr.addColorStop(1, '#7c3ea3')
+  hdr.addColorStop(0, '#5a2b82')
+  hdr.addColorStop(0.55, '#7c3ea3')
+  hdr.addColorStop(1, '#d89b38')
   x.fillStyle = hdr
-  x.fillRect(0, 0, W, 86)
-
-  // 页眉金色饰条
-  x.fillStyle = '#d4a648'
-  x.fillRect(0, 86, W, 5)
-
-  // 极简盾徽标志
-  x.save()
-  x.translate(46, 43)
-  x.fillStyle = '#d4a648'
-  x.beginPath()
-  x.moveTo(0, -24)
-  x.lineTo(20, -16)
-  x.lineTo(17, 10)
-  x.lineTo(0, 24)
-  x.lineTo(-17, 10)
-  x.lineTo(-20, -16)
-  x.closePath()
-  x.fill()
-  x.fillStyle = '#4c1d6e'
-  x.beginPath()
-  x.moveTo(0, -17)
-  x.lineTo(14, -11)
-  x.lineTo(12, 7)
-  x.lineTo(0, 17)
-  x.lineTo(-12, 7)
-  x.lineTo(-14, -11)
-  x.closePath()
-  x.fill()
-  x.fillStyle = '#f8e6b8'
-  x.font = '700 13px "Helvetica Neue", Arial, sans-serif'
-  x.textAlign = 'center'
-  x.textBaseline = 'middle'
-  x.fillText('CUHK', 0, 0)
-  x.restore()
-
-  // 页眉文字
+  x.fillRect(0, 0, W, 82)
   x.fillStyle = '#ffffff'
   x.textAlign = 'left'
   x.textBaseline = 'alphabetic'
-  x.font = '700 28px "Microsoft YaHei", "PingFang SC", sans-serif'
-  x.fillText('CUHK(SZ)  AIE1101 期末展示', 84, 46)
-  x.fillStyle = 'rgba(244,234,255,0.88)'
-  x.font = '500 16px "Helvetica Neue", Arial, sans-serif'
-  x.fillText('THE CHINESE UNIVERSITY OF HONG KONG, SHENZHEN  |  SCHOOL OF AI & DATA', 84, 72)
-
-  // 右上角标签徽章
-  x.fillStyle = 'rgba(255,255,255,0.16)'
-  x.fillRect(W - 196, 20, 168, 44)
-  x.strokeStyle = 'rgba(212,166,72,0.85)'
-  x.lineWidth = 2
-  x.strokeRect(W - 196, 20, 168, 44)
-  x.fillStyle = '#f9e7b5'
+  x.font = '800 30px "Microsoft YaHei", "PingFang SC", sans-serif'
+  x.fillText('ROOM 03 | 港中深社团据点', 38, 53)
+  x.fillStyle = 'rgba(255,248,225,0.94)'
   x.font = '700 17px "Helvetica Neue", Arial, sans-serif'
-  x.textAlign = 'center'
-  x.fillText('FINAL DEMO 2026', W - 112, 48)
-
-  // 主标题区
-  x.textAlign = 'left'
-  x.fillStyle = '#2d1842'
-  x.font = '800 44px "Helvetica Neue", "Microsoft YaHei", sans-serif'
-  x.fillText('AIE1101 Campus Sandbox', 46, 152)
-  x.fillStyle = '#6c5882'
-  x.font = '500 19px "Microsoft YaHei", "PingFang SC", sans-serif'
-  x.fillText('Three.js r169 · 原生 ESM · 纯离线可交互下园校园沙盒', 48, 184)
-
-  // 左侧卡片：42.25° 轴网示意图
-  const cx0 = 44
-  const cy0 = 204
-  const cw = 456
-  const ch = 252
-  x.fillStyle = '#ffffff'
-  x.fillRect(cx0, cy0, cw, ch)
-  x.strokeStyle = '#d8cde6'
-  x.lineWidth = 2
-  x.strokeRect(cx0, cy0, cw, ch)
-
-  x.fillStyle = '#5b2c6f'
-  x.font = '700 17px "Microsoft YaHei", sans-serif'
-  x.fillText('下园核心区 42.25° 轴网示意图', cx0 + 18, cy0 + 30)
-  x.fillStyle = '#8b7a9e'
-  x.font = '600 13px "Consolas", monospace'
-  x.fillText('u_NE = (+0.6724, -0.7402)', cx0 + 258, cy0 + 30)
-
-  // 轴网绘图视窗
-  x.save()
-  x.beginPath()
-  x.rect(cx0 + 16, cy0 + 44, cw - 32, ch - 60)
-  x.clip()
-  x.fillStyle = '#f6f8f4'
-  x.fillRect(cx0 + 16, cy0 + 44, cw - 32, ch - 60)
-
-  // 淡背景正交网格
-  x.strokeStyle = 'rgba(120,130,150,0.14)'
-  x.lineWidth = 1
-  for (let gx = cx0 + 16; gx < cx0 + cw; gx += 28) {
-    x.beginPath(); x.moveTo(gx, cy0 + 44); x.lineTo(gx, cy0 + ch - 16); x.stroke()
-  }
-  for (let gy = cy0 + 44; gy < cy0 + ch; gy += 28) {
-    x.beginPath(); x.moveTo(cx0 + 16, gy); x.lineTo(cx0 + cw - 16, gy); x.stroke()
-  }
-
-  // 旋转 42.25° 绘制百万大道 + 图书馆 + 教学楼 B/C/D + 国旗走廊
-  const midX = cx0 + cw * 0.52
-  const midY = cy0 + 148
-  x.save()
-  x.translate(midX, midY)
-  x.rotate((-42.25 * Math.PI) / 180)
-
-  // 百万大道草坪与铺装
-  x.fillStyle = '#d6ded0'
-  x.fillRect(-145, -34, 290, 68)
-  x.fillStyle = '#7ea86e'
-  x.fillRect(-130, -15, 260, 30)
-  // 2026 标志点
-  x.fillStyle = '#c94366'
-  x.fillRect(102, -9, 14, 18)
-
-  // 教学楼 B / C / D（南东侧）
-  x.fillStyle = '#6f428f'
-  x.fillRect(38, 42, 66, 26)
-  x.fillStyle = '#8b68a8'
-  x.fillRect(-38, 42, 64, 26)
-  x.fillRect(-114, 42, 64, 26)
-
-  // 大学图书馆（西北侧 + 45° 斜入口）
-  x.fillStyle = '#3f6e8c'
-  x.fillRect(-18, -74, 88, 32)
-  x.fillStyle = '#d4a648'
-  x.fillRect(18, -46, 24, 10)
-
-  // 水池 + 国旗走廊
-  x.fillStyle = '#6db5cf'
-  x.fillRect(-118, -68, 72, 24)
-  x.strokeStyle = '#b45a3e'
-  x.lineWidth = 4
-  x.beginPath(); x.moveTo(-124, -40); x.lineTo(-50, -40); x.stroke()
-
-  // 主轴虚线与箭头
-  x.strokeStyle = '#5b2c6f'
-  x.lineWidth = 2
-  x.setLineDash([6, 4])
-  x.beginPath(); x.moveTo(-160, 0); x.lineTo(155, 0); x.stroke()
-  x.setLineDash([])
-  x.fillStyle = '#5b2c6f'
-  x.beginPath(); x.moveTo(160, 0); x.lineTo(148, -6); x.lineTo(148, 6); x.closePath(); x.fill()
-
-  x.restore()
-
-  // 轴网标注文字（水平可读）
-  x.fillStyle = '#332044'
-  x.font = '700 13px "Microsoft YaHei", sans-serif'
-  x.fillText('Library 45°', cx0 + 185, cy0 + 74)
-  x.fillText('Teaching B', cx0 + 308, cy0 + 166)
-  x.fillText('TC / TD', cx0 + 210, cy0 + 220)
-  x.fillText('Million Ave', cx0 + 150, cy0 + 150)
-  x.fillStyle = '#5b2c6f'
-  x.font = '700 14px "Helvetica Neue", Arial, sans-serif'
-  x.fillText('42.25° NE-SW', cx0 + 28, cy0 + 226)
-  x.restore()
-
-  // 右侧卡片：课程核心要点
-  const rx0 = 520
-  const rw = 460
-  x.fillStyle = '#ffffff'
-  x.fillRect(rx0, cy0, rw, ch)
-  x.strokeStyle = '#d8cde6'
-  x.lineWidth = 2
-  x.strokeRect(rx0, cy0, rw, ch)
-
-  x.fillStyle = '#5b2c6f'
-  x.font = '700 18px "Microsoft YaHei", sans-serif'
-  x.fillText('系统架构与展示要点 · Key Highlights', rx0 + 20, cy0 + 32)
-
-  const bullets = [
-    ['01', '下园 42.25° 真实轴网', 'OSM 驱动 350 栋建筑 / 镜面水池 / 学生中心'],
-    ['02', '开放世界骑行与追逐', '紫金共享单车 / 保卫处巡逻追捕 / GTA 慢镜'],
-    ['03', '离线电台与拍照打卡', '3 台本地无损电台 / 黄金光柱 / 四景明信片'],
-    ['04', '教学楼 B 多室彩蛋', '坐椅点名问答 / 3D 同学互动 / 零外链纯离线']
-  ]
-  bullets.forEach(([num, title, desc], idx) => {
-    const by = cy0 + 56 + idx * 48
-    x.fillStyle = idx % 2 === 0 ? '#5b2c6f' : '#854aa6'
-    x.fillRect(rx0 + 20, by, 34, 28)
-    x.fillStyle = '#ffffff'
-    x.font = '700 15px "Helvetica Neue", Arial, sans-serif'
-    x.textAlign = 'center'
-    x.fillText(num, rx0 + 37, by + 20)
-    x.textAlign = 'left'
-    x.fillStyle = '#261838'
-    x.font = '700 17px "Microsoft YaHei", sans-serif'
-    x.fillText(title, rx0 + 66, by + 13)
-    x.fillStyle = '#625673'
-    x.font = '400 14px "Microsoft YaHei", sans-serif'
-    x.fillText(desc, rx0 + 66, by + 32)
-  })
-
-  // 页脚信息条
-  x.fillStyle = '#ece5f4'
-  x.fillRect(0, H - 36, W, 36)
-  x.fillStyle = '#5b2c6f'
-  x.font = '600 14px "Helvetica Neue", "Microsoft YaHei", sans-serif'
-  x.fillText('Teaching B | Room 08 Showcase   |   Interactive 3D Campus Sandbox', 46, H - 13)
   x.textAlign = 'right'
-  x.fillStyle = '#7d6994'
-  x.fillText('Three.js r169 | 100% Offline Build', W - 46, H - 13)
+  x.fillText('CUHKSZ CLUB LOUNGE', W - 36, 50)
+
+  // 3 张彩色磁吸便利贴
+  const notes = [
+    { x: 40, y: 112, w: 280, h: 170, bg: '#fff3b0', pin: '#e05252', title: '本周社团日程', lines: ['周三 19:00 游戏开发吹水', '周五 19:30 学生中心草坪路演', '周日 22:00 图书馆通宵抱佛脚'] },
+    { x: 344, y: 112, w: 280, h: 170, bg: '#d8f3dc', pin: '#2f855a', title: '今日奶茶拼单 (差1杯)', lines: ['奶龙：三分糖去冰多波霸', '水豚：冰美式加双份浓缩', '奶蛙：抹茶拿铁 (备注加急)'] },
+    { x: 648, y: 112, w: 336, h: 170, bg: '#e9d8fd', pin: '#6b3594', title: '本室两大特色玩法', lines: ['① 中间后排桌按 [E]：抽期末运势签', '② 右侧黑胶音箱按 [E]：切换社团歌单', '③ 前排按 [E]：和奶蛙 / 袋鼠聊八卦'] }
+  ]
+  for (const n of notes) {
+    x.fillStyle = 'rgba(30,24,42,0.12)'
+    x.fillRect(n.x + 6, n.y + 6, n.w, n.h)
+    x.fillStyle = n.bg
+    x.fillRect(n.x, n.y, n.w, n.h)
+    x.fillStyle = n.pin
+    x.beginPath(); x.arc(n.x + n.w / 2, n.y + 14, 7, 0, Math.PI * 2); x.fill()
+    x.textAlign = 'left'
+    x.fillStyle = '#241c30'
+    x.font = '800 21px "Microsoft YaHei", sans-serif'
+    x.fillText(n.title, n.x + 18, n.y + 46)
+    x.fillStyle = '#3d354a'
+    x.font = '500 16px "Microsoft YaHei", sans-serif'
+    n.lines.forEach((ln, idx) => {
+      x.fillText(ln, n.x + 18, n.y + 82 + idx * 30)
+    })
+  }
+
+  // 下半区：期末 DDL 进度条 + 社团宣言
+  x.fillStyle = '#ffffff'
+  x.fillRect(40, 308, W - 80, 152)
+  x.strokeStyle = '#d9cfe8'
+  x.lineWidth = 2.5
+  x.strokeRect(40, 308, W - 80, 152)
+
+  x.fillStyle = '#5a2b82'
+  x.font = '800 22px "Microsoft YaHei", sans-serif'
+  x.fillText('AIE1101 期末项目冲刺进度条：', 66, 352)
+  x.fillStyle = '#ece6f5'
+  x.fillRect(66, 372, W - 132, 30)
+  const barG = x.createLinearGradient(66, 0, W - 66, 0)
+  barG.addColorStop(0, '#5a2b82')
+  barG.addColorStop(0.65, '#9f52cc')
+  barG.addColorStop(1, '#f4b942')
+  x.fillStyle = barG
+  x.fillRect(66, 372, (W - 132) * 0.96, 30)
+  x.fillStyle = '#ffffff'
+  x.font = '700 16px "Helvetica Neue", Arial, sans-serif'
+  x.textAlign = 'right'
+  x.fillText('99.9%  READY FOR DEMO!', W - 110, 393)
+
+  x.textAlign = 'left'
+  x.fillStyle = '#554969'
+  x.font = '600 18px "Microsoft YaHei", sans-serif'
+  x.fillText('社团守则：进门先抽幸运签 | 禁止卷王在沙发上写作业 | 祝全班 Final 全 A！', 66, 438)
 
   return finishTexture(cv, { srgb: true })
 }
@@ -1501,8 +1361,8 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
       addClassroomWindow(ox, oy, oz, winX, bz, winW, 2.50, 1.14, true)
     }
 
-    // 圆形教室挂钟（02 考场前墙已有 exam_clock、08 会议室前墙有 4K 大屏，故改挂右墙上方避免遮挡）
-    if (id === 'classroom_2' || id === 'classroom_8') {
+    // 圆形教室挂钟（03 社团室前墙装社团涂鸦白板，挂钟改挂右墙上方避免遮挡）
+    if (id === 'classroom_2' || id === 'classroom_3' || id === 'classroom_8') {
       addWallClock(ox + w / 2 - 0.15, oy + 3.35, oz - 1.2, -Math.PI / 2)
     } else {
       addWallClock(ox, oy + 3.58, oz - d / 2 + 0.15, 0)
@@ -1607,58 +1467,66 @@ export function dressTeachingBInterior(scene, { roomDefs = [], corridorOrigin, c
     }
 
     if (!isHero) {
-      if (id === 'classroom_8') {
-        // 08 汇报会议室：整墙无边框 4K 智能展示大屏（取代粗糙吊装投影仪，零遮挡、高质感）
-        const scrW = 4.6
-        const scrH = 2.3
-        const scrY = oy + 2.22
-        const scrZ = oz - innerZ + 0.05
-        // 深钛灰超薄金属背框与窄边框
-        pushColorBox(scrW + 0.14, scrH + 0.14, 0.045, ox, scrY, scrZ - 0.015, 0x1a1e26)
-        B.aluminum.push(makeBox(scrW + 0.18, 0.028, 0.056, ox, scrY + scrH / 2 + 0.075, scrZ - 0.01))
-        B.aluminum.push(makeBox(scrW + 0.18, 0.028, 0.056, ox, scrY - scrH / 2 - 0.075, scrZ - 0.01))
+      if (id === 'classroom_3') {
+        // 03 社团活动室：前墙「港中深社团涂鸦白板 & 拼单计划墙」+ 铝合金白板槽与彩笔
+        const wbW = 4.4
+        const wbH = 2.05
+        const wbY = oy + 2.15
+        const wbZ = oz - innerZ + 0.045
+        pushColorBox(wbW + 0.12, wbH + 0.12, 0.036, ox, wbY, wbZ - 0.012, 0xd4dae2)
+        B.aluminum.push(makeBox(wbW + 0.16, 0.034, 0.048, ox, wbY + wbH / 2 + 0.06, wbZ - 0.008))
+        B.aluminum.push(makeBox(wbW + 0.16, 0.042, 0.095, ox, wbY - wbH / 2 - 0.06, wbZ + 0.016))
         for (const sx of [-1, 1]) {
-          B.aluminum.push(makeBox(0.028, scrH + 0.15, 0.056, ox + sx * (scrW / 2 + 0.078), scrY, scrZ - 0.01))
+          B.aluminum.push(makeBox(0.034, wbH + 0.14, 0.048, ox + sx * (wbW / 2 + 0.068), wbY, wbZ - 0.008))
         }
-        // 4K 发光大屏画面（与背板保持 18mm 清晰间距，彻底杜绝 Z-fighting）
-        B.projScreen.push(makePlane(scrW, scrH, ox, scrY, scrZ + 0.026, { rotY: 0 }))
-        // 屏下会议级条形音响 + 状态指示灯
-        pushColorBox(2.2, 0.09, 0.10, ox, scrY - scrH / 2 - 0.16, scrZ + 0.02, 0x22262f)
-        B.led.push(makePlane(0.18, 0.014, ox, scrY - scrH / 2 - 0.16, scrZ + 0.074, { rotY: 0 }))
-        // 墙底悬浮暖木演示设备矮柜
-        B.wood.push(makeBox(3.8, 0.42, 0.42, ox, oy + 0.56, oz - innerZ + 0.24, 0, 0, 0, 1.2))
-        pushColorBox(3.72, 0.04, 0.44, ox, oy + 0.78, oz - innerZ + 0.24, 0x2b303a)
-        addLaptop(ox - 1.15, oy + 0.80, oz - innerZ + 0.26, 0.15, 0.95, 0x353b45)
-        addCup(ox + 1.25, oy + 0.80, oz - innerZ + 0.28, 0x5b2c6f, true)
-      } else {
-        // 02–07 间主题教室：补齐前墙深绿双联大黑板 + 铝框 + 木质粉笔槽 + 桌面点缀（03 班避让前排两位同学）
-        const cbW = 2.65
-        const cbH = 1.36
-        const cbY = oy + 1.88
-        const cbZ = oz - innerZ + 0.025
-        const boards = id === 'classroom_2'
-          ? [{ cx: -2.85, uvRect: [0.005, 0.005, 0.495, 0.995] }, { cx: 2.85, uvRect: [0.505, 0.005, 0.995, 0.995] }]
-          : [{ cx: -1.42, uvRect: [0.005, 0.005, 0.495, 0.995] }, { cx: 1.42, uvRect: [0.505, 0.005, 0.995, 0.995] }]
-        for (const bd of boards) {
-          const bx = ox + bd.cx
-          B.chalkboard.push(makePlane(cbW, cbH, bx, cbY, cbZ + 0.012, { rotY: 0, uvRect: bd.uvRect }))
-          B.aluminum.push(makeBox(cbW + 0.06, 0.036, 0.03, bx, cbY + cbH / 2 + 0.016, cbZ))
-          B.aluminum.push(makeBox(cbW + 0.06, 0.036, 0.03, bx, cbY - cbH / 2 - 0.016, cbZ))
-          for (const sx of [-1, 1]) {
-            B.aluminum.push(makeBox(0.036, cbH + 0.036, 0.03, bx + sx * (cbW / 2 + 0.018), cbY, cbZ))
-          }
-          B.wood.push(makeBox(cbW + 0.05, 0.04, 0.09, bx, cbY - cbH / 2 - 0.04, cbZ + 0.045, 0, 0, 0, 1.0))
-          pushColorBox(0.13, 0.036, 0.055, bx + 0.42, cbY - cbH / 2 - 0.002, cbZ + 0.055, 0x3b4d63)
+        B.projScreen.push(makePlane(wbW, wbH, ox, wbY, wbZ + 0.022, { rotY: 0 }))
+        // 白板槽彩笔与磁吸擦
+        pushColorBox(0.11, 0.018, 0.018, ox - 0.72, wbY - wbH / 2 - 0.03, wbZ + 0.04, 0xd94848)
+        pushColorBox(0.11, 0.018, 0.018, ox - 0.56, wbY - wbH / 2 - 0.03, wbZ + 0.04, 0x2b6cb0)
+        pushColorBox(0.14, 0.034, 0.045, ox + 0.65, wbY - wbH / 2 - 0.02, wbZ + 0.04, 0x5b2c6f)
+
+        // 社团特色桌饰（全部放在现有课桌顶 y = 0.755，零额外穿模碰撞风险）
+        const dY3 = oy + 0.755
+        // 后排左桌 (-2.6, +1.6)：笔记本 + 暖橙保温杯 + 社团画册
+        addLaptop(ox - 2.75, dY3, oz + 1.54, 0.18, 0.92, 0x3d4450)
+        addCup(ox - 2.22, dY3, oz + 1.66, 0xe07a5f, true)
+        addClosedBook(ox - 2.38, dY3, oz + 1.38, 0.24, 0.028, 0.18, -0.22, 0x5b2c6f)
+
+        // 后排右桌 (+2.6, +1.6)：【可交互】复古社团黑胶点歌音响 + 唱片封套
+        const spX = ox + 2.55
+        const spZ = oz + 1.58
+        pushColorBox(0.56, 0.34, 0.28, spX, dY3 + 0.17, spZ, 0x1e222b, -0.25)
+        pushColorCyl(0.11, 0.11, 0.03, 14, spX - 0.12, dY3 + 0.17, spZ - 0.135, 0x3b4250, { rotX: Math.PI / 2 })
+        pushColorCyl(0.085, 0.085, 0.03, 14, spX + 0.13, dY3 + 0.17, spZ - 0.11, 0x3b4250, { rotX: Math.PI / 2 })
+        // 顶部黑胶唱盘 + 紫色指示灯条
+        pushColorCyl(0.12, 0.12, 0.018, 16, spX, dY3 + 0.35, spZ, 0x111318)
+        pushColorCyl(0.042, 0.042, 0.022, 12, spX, dY3 + 0.354, spZ, 0xd8a83c)
+        B.led.push(makePlane(0.36, 0.018, spX, dY3 + 0.31, spZ - 0.142, { rotY: Math.PI - 0.25 }))
+        addCup(ox + 3.02, dY3, oz + 1.54, 0x5c9ead, false)
+
+        // 后排中央社团桌 (0, +2.8)：【可交互】紫金期末好运签筒 + 黄色美团外卖袋 + 奶茶杯 + 桌游盒
+        const fcX = ox - 0.18
+        const fcZ = oz + 2.74
+        pushColorCyl(0.09, 0.08, 0.28, 14, fcX, dY3 + 0.14, fcZ, 0x5c2b82)
+        pushColorCyl(0.094, 0.094, 0.025, 14, fcX, dY3 + 0.265, fcZ, 0xe0b248)
+        // 扇形伸出的 5 支竹签
+        for (let k = -2; k <= 2; k++) {
+          pushColorBox(0.014, 0.18, 0.008, fcX + k * 0.022, dY3 + 0.33, fcZ + (k % 2) * 0.015, 0xe8c98a, 0, k * 0.06, -k * 0.14)
         }
-        // 03 社团活动室后排桌点缀笔记本、课本和水杯，增强生活感
-        if (id === 'classroom_3') {
-          const dY3 = oy + 0.755
-          addLaptop(ox - 2.65, dY3, oz + 1.56, 0.16, 0.9, 0x3d4450)
-          addCup(ox - 2.18, dY3, oz + 1.66, 0xe07a5f, true)
-          addOpenBook(ox + 2.52, dY3, oz + 1.58, -0.14, 0x5b2c6f)
-          addCup(ox + 2.96, dY3, oz + 1.50, 0x5c9ead, false)
-          addClosedBook(ox + 0.06, dY3, oz + 2.78, 0.24, 0.028, 0.18, 0.1, 0xc97b42)
-        }
+        // 黄色美团外卖袋 + 两杯波霸奶茶 + 桌游盒
+        pushColorBox(0.22, 0.24, 0.14, ox + 0.26, dY3 + 0.12, oz + 2.78, 0xf7c52b, 0.18)
+        addCup(ox + 0.44, dY3, oz + 2.66, 0xf2e4cf, true)
+        addCup(ox - 0.44, dY3, oz + 2.82, 0xc8a2d8, true)
+        pushColorBox(0.30, 0.06, 0.24, ox + 0.06, dY3 + 0.03, oz + 2.94, 0xd9534f, -0.1)
+
+        // 左前角靠墙低模木吉他（零阻挡走道）
+        const gx = ox - innerX + 0.42
+        const gz = oz - innerZ + 0.52
+        pushColorCyl(0.20, 0.22, 0.11, 14, gx, oy + 0.34, gz, 0xc88746, { rotX: Math.PI / 2, rotZ: 0.22 })
+        pushColorCyl(0.15, 0.16, 0.11, 14, gx + 0.04, oy + 0.56, gz, 0xc88746, { rotX: Math.PI / 2, rotZ: 0.22 })
+        pushColorCyl(0.06, 0.06, 0.02, 12, gx + 0.02, oy + 0.44, gz + 0.055, 0x2b1c12, { rotX: Math.PI / 2 })
+        pushColorBox(0.055, 0.56, 0.03, gx + 0.10, oy + 0.92, gz, 0x5c3a21, 0, 0, -0.14)
+        pushColorBox(0.085, 0.14, 0.032, gx + 0.14, oy + 1.24, gz, 0x3b2414, 0, 0, -0.14)
       }
       continue
     }

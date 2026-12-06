@@ -671,7 +671,7 @@ export class PhoneUI {
       { id: 'student_centre', label: '学生中心广场', subtitle: '露天咖啡区与百团招新公告栏', pos: studentCentre, anchorId: 'a_student_centre' },
       { id: 'sign2026', label: '2026 I♥CUHKSZ 广场', subtitle: '百万大道回纹花岗岩主广场', pos: sign, anchorId: null },
       { id: 'library', label: '大学图书馆 45° 入口', subtitle: '东北入口台阶前广场', pos: library, anchorId: 'a_library' },
-      { id: 'flag', label: '国旗走廊与镜面水池', subtitle: 'Welcome 紫幅与镜面倒影', pos: flag, anchorId: null }
+      { id: 'flag', label: '镜面水池与紫金皮划艇', subtitle: '国旗走廊倒影与水岸皮划艇打卡点', pos: flag, anchorId: null }
     ]
     const classroomAnchor = this.systems.world?.anchors?.get('a_classroom')
     if (classroomAnchor) {
@@ -684,14 +684,14 @@ export class PhoneUI {
         indoor: true
       })
     }
-    const meetingAnchor = this.systems.world?.anchors?.get('a_classroom_8')
-    if (meetingAnchor) {
+    const clubAnchor = this.systems.world?.anchors?.get('a_classroom_3')
+    if (clubAnchor) {
       destinations.push({
-        id: 'meeting_room',
-        label: '08 汇报会议室 (Room 08)',
-        subtitle: '4K 嵌入式大屏与项目架构总结',
-        pos: teaching || meetingAnchor.pos,
-        anchorId: 'a_classroom_8',
+        id: 'club_room',
+        label: '03 社团活动室 (Room 03)',
+        subtitle: '期末运势抽签 / 黑胶点歌台 / 社团据点',
+        pos: teaching || clubAnchor.pos,
+        anchorId: 'a_classroom_3',
         indoor: true
       })
     }

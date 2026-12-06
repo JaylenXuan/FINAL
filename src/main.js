@@ -39,6 +39,7 @@ import { createGtaJuice } from './systems/gta-juice.js'
 import { createAmbienceSystem } from './systems/ambience.js'
 import { createPostcardSystem } from './systems/postcard.js'
 import { createVendingSystem } from './systems/vending.js'
+import { createCampusTodo } from './ui/todo.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 const SKY = 0xd8ddd8 // 雾色，贴近天空地平线的暖灰
@@ -438,6 +439,7 @@ async function main() {
     {
       id: 'classroom',
       code: '01',
+      open: true,
       nameEn: 'Homeroom 01',
       nameZh: '01 班教室',
       doorPlate: 'ROOM 01 · HOMEROOM',
@@ -450,26 +452,26 @@ async function main() {
     {
       id: 'classroom_2',
       code: '02',
+      open: false,
       nameEn: 'Exam Hall',
-      nameZh: '02 考场',
+      nameZh: '02 考场（考试中）',
+      lockedMsg: '02 考场：期末闭卷考试进行中，请勿推门打扰！',
       doorPlate: 'ROOM 02 · EXAM HALL',
       accent: 0x58709e,
       light: 0xdfeafc,
       anchorX: -2.15,
-      props: [
-        { type: 'podium', pos: [0, 0, -3] },
-        ...[-3.2, -1.1, 1.1, 3.2].flatMap((x) => [desk(x, -1.1), desk(x, 1.1), desk(x, 2.6)])
-      ],
+      props: [],
       decor: 'exam'
     },
     {
       id: 'classroom_3',
       code: '03',
+      open: true,
       nameEn: 'Student Club',
       nameZh: '03 社团活动室',
       doorPlate: 'ROOM 03 · STUDENT CLUB',
       accent: 0x9a6044,
-      light: 0xffd9ae,
+      light: 0xffdfb8,
       anchorX: -1.3,
       props: [desk(-2.6, -1.2), desk(2.6, -1.2), desk(-2.6, 1.6), desk(2.6, 1.6), desk(0, 2.8)],
       decor: 'club'
@@ -477,90 +479,110 @@ async function main() {
     {
       id: 'classroom_4',
       code: '04',
+      open: false,
       nameEn: 'Science Lab',
-      nameZh: '04 实验室',
+      nameZh: '04 实验室（运行中）',
+      lockedMsg: '04 实验室：AI 算力集群跑模型中，非实验人员请勿入内。',
       doorPlate: 'ROOM 04 · SCIENCE LAB',
       accent: 0x3f8494,
       light: 0xc8f2ff,
       anchorX: -1.25,
-      props: [desk(-2.5, -1.2), desk(2.5, -1.2), desk(-2.5, 1.2), desk(2.5, 1.2)],
+      props: [],
       decor: 'lab'
     },
     {
       id: 'classroom_5',
       code: '05',
+      open: false,
       nameEn: 'Quiet Study',
-      nameZh: '05 自习室',
+      nameZh: '05 自习室（自习中）',
+      lockedMsg: '05 自习室：全员静音卷期末中，嘘——请勿打扰！',
       doorPlate: 'ROOM 05 · QUIET STUDY',
       accent: 0x7a6a4c,
       light: 0xfff0d2,
       anchorX: -2,
-      props: [desk(-3, -1), desk(-1, -1), desk(1, -1), desk(3, -1), desk(-3, 1), desk(-1, 1), desk(1, 1), desk(3, 1)],
+      props: [],
       decor: 'study'
     },
     {
       id: 'classroom_6',
       code: '06',
+      open: false,
       nameEn: 'Music Room',
-      nameZh: '06 音乐室',
+      nameZh: '06 音乐室（排练中）',
+      lockedMsg: '06 音乐室：乐队社正在排练草坪路演曲目，暂不开放。',
       doorPlate: 'ROOM 06 · MUSIC ROOM',
       accent: 0x8a4a86,
       light: 0xffd2f2,
       anchorX: -1.5,
-      props: [desk(-3.2, 2.1), desk(3.2, 2.1)],
+      props: [],
       decor: 'music'
     },
     {
       id: 'classroom_7',
       code: '07',
+      open: false,
       nameEn: 'Art Studio',
-      nameZh: '07 美术室',
+      nameZh: '07 美术室（布展中）',
+      lockedMsg: '07 美术室：设计展作品布展中，敬请期待。',
       doorPlate: 'ROOM 07 · ART STUDIO',
       accent: 0xa07f45,
       light: 0xfff2c8,
       anchorX: -1.6,
-      props: [desk(-3.2, -1.5), desk(0, -1.5), desk(3.2, -1.5)],
+      props: [],
       decor: 'art'
     },
     {
       id: 'classroom_8',
       code: '08',
+      open: false,
       nameEn: 'Meeting Room',
-      nameZh: '08 会议室',
+      nameZh: '08 会议室（会议中）',
+      lockedMsg: '08 会议室：学术委员会闭门会议中，请勿推门。',
       doorPlate: 'ROOM 08 · MEETING ROOM',
       accent: 0x4a6a8a,
       light: 0xd5e6ff,
       anchorX: -1.5,
-      props: [desk(-3, -1.4), desk(0, -1.4), desk(3, -1.4), desk(-3, 1.4), desk(0, 1.4), desk(3, 1.4)],
+      props: [],
       decor: 'meeting'
     }
   ]
 
+  // 按区管理室内点光源：在室外时自动关闭全部室内/走廊 PointLight，显著降低核显片元着色开销
+  const indoorZoneLights = new Map()
+  const trackZoneLight = (zoneId, light) => {
+    if (!indoorZoneLights.has(zoneId)) indoorZoneLights.set(zoneId, [])
+    indoorZoneLights.get(zoneId).push(light)
+  }
+
   if (baseRoom) {
-    const roomDefs = roomThemes.map((theme, i) => {
-      const ox = FARB + i * 18
-      const oz = FARB
-      const anchorId = i === 0 ? 'a_classroom' : `a_classroom_${i + 1}`
-      // 出生点放进课桌之间的过道：W 能直接往前走，A/D 也能左右平移，不会被桌子卡住。
-      const ax = ox + (theme.anchorX ?? -1.5)
-      const az = oz
-      roomThemeByZone.set(theme.id, theme)
-      return {
-        theme,
-        anchorId,
-        origin: [ox, 0, oz],
-        room: {
-          ...baseRoom,
-          id: theme.id,
-          label: theme.nameEn,
+    // 只实体构建已开放的精品教室（01 班 + 03 社团室），砍掉其余 6 间粗糙空室及其点光源
+    const roomDefs = roomThemes
+      .map((theme, i) => ({ theme, i }))
+      .filter(({ theme }) => theme.open)
+      .map(({ theme, i }) => {
+        const ox = FARB + i * 18
+        const oz = FARB
+        const anchorId = i === 0 ? 'a_classroom' : `a_classroom_${i + 1}`
+        const ax = ox + (theme.anchorX ?? -1.5)
+        const az = oz
+        roomThemeByZone.set(theme.id, theme)
+        return {
+          theme,
+          corridorIdx: i,
+          anchorId,
           origin: [ox, 0, oz],
-          exit: `a_out_corridor_${i + 1}`,
-          props: theme.props,
-          // 站得离后墙远一点，第三人称镜头才有空间退到角色身后
-          anchors: [{ id: anchorId, pos: [ax, 0, az], yaw: 0 }]
+          room: {
+            ...baseRoom,
+            id: theme.id,
+            label: theme.nameZh,
+            origin: [ox, 0, oz],
+            exit: `a_out_corridor_${i + 1}`,
+            props: theme.props,
+            anchors: [{ id: anchorId, pos: [ax, 0, az], yaw: 0 }]
+          }
         }
-      }
-    })
+      })
     classroomData = { rooms: roomDefs.map((r) => r.room) }
     const classWorld = buildWorld(classroomData, scene, { outdoor: false })
     if (!legacyOutdoor) {
@@ -576,6 +598,14 @@ async function main() {
       if (!zone) continue
       world.zones[def.theme.id] = zone
       world.zones[def.theme.id].floorY = 0
+      // 给右后贴墙木书柜补齐碰撞体，防止角色穿进书柜模型
+      const [rox, roy, roz] = def.origin
+      if (Array.isArray(zone.colliders)) {
+        zone.colliders.push({
+          min: new THREE.Vector3(rox + 4.48, roy, roz + 1.12),
+          max: new THREE.Vector3(rox + 5.0, roy + 1.28, roz + 2.78)
+        })
+      }
       // 教室统一第三人称：能看到龙、能看见自己的位置，镜头夹在房间内
       world.indoorFollow.add(def.theme.id)
       for (const [id, a] of classWorld.anchors) {
@@ -628,47 +658,77 @@ async function main() {
       const theme = def.theme
       const lamp = new THREE.PointLight(theme.light, 24, 24, 2)
       lamp.position.set(ox, oy + 3.5, oz)
+      lamp.visible = false
       scene.add(lamp)
+      trackZoneLight(theme.id, lamp)
       // 后墙两侧的海报色块，避免整面墙变成黑板背景
       for (const sx of [-1, 1]) {
         addPanel(ox + sx * 3.5, oy + 2.1, oz - 3.93, 1.5, 1.05, theme.accent)
       }
-      // 地面色块
+      // 地面色块（03 社团室改为暖紫休闲地毯，移除旧版两个无碰撞穿模棕色方块）
       const rug = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.2, 3.0),
-        new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.95, transparent: true, opacity: 0.28 })
+        new THREE.PlaneGeometry(theme.decor === 'club' ? 4.8 : 4.2, theme.decor === 'club' ? 3.4 : 3.0),
+        new THREE.MeshStandardMaterial({
+          color: theme.decor === 'club' ? 0x6b3f86 : theme.accent,
+          roughness: 0.95,
+          transparent: true,
+          opacity: theme.decor === 'club' ? 0.34 : 0.28
+        })
       )
       rug.rotation.x = -Math.PI / 2
-      rug.position.set(ox + 1.4, oy + 0.012, oz + 1.2)
+      rug.position.set(theme.decor === 'club' ? ox : ox + 1.4, oy + 0.022, theme.decor === 'club' ? oz + 2.1 : oz + 1.2)
       scene.add(rug)
+    }
 
-      if (theme.decor === 'lab') {
-        addBox(ox - 2.2, oy + 0.75, oz - 2.4, 1.2, 0.12, 3.2, 0x9fc4c8)
-        addBox(ox + 2.2, oy + 0.75, oz - 2.4, 1.2, 0.12, 3.2, 0x9fc4c8)
-        addBox(ox - 2.8, oy + 0.9, oz - 2.4, 0.35, 0.5, 0.35, 0x88aab0)
-        addBox(ox + 2.8, oy + 0.9, oz - 2.4, 0.35, 0.5, 0.35, 0x88aab0)
-      } else if (theme.decor === 'club') {
-        addBox(ox - 4.2, oy + 0.38, oz + 1.6, 0.7, 0.76, 2.6, 0x8a5a44)
-        addBox(ox + 4.2, oy + 0.38, oz + 1.6, 0.7, 0.76, 2.6, 0x8a5a44)
-      } else if (theme.decor === 'music') {
-        addBox(ox, oy + 0.7, oz - 2.9, 3.2, 1.4, 1.0, 0x1e1b20)
-        addBox(ox, oy + 0.62, oz - 1.9, 2.4, 0.12, 1.8, 0xf4f0e8)
-        addBox(ox + 2.9, oy + 0.35, oz + 0.6, 0.5, 0.7, 0.5, 0x5b3b2e)
-      } else if (theme.decor === 'art') {
-        for (let i = 0; i < 4; i++) {
-          const ex = ox - 3.2 + i * 2.1
-          const ez = oz + 0.7
-          addBox(ex, oy + 0.85, ez, 0.08, 1.7, 0.08, 0x8a6a44)
-          addBox(ex, oy + 1.45, ez, 1.1, 0.8, 0.06, 0xefe6d6)
-          addBox(ex, oy + 0.35, ez + 0.5, 0.6, 0.7, 0.6, 0x6b4b34)
+    // 03 社团活动室专属两处趣味交互：期末运势抽签筒 + 复古黑胶点歌台
+    const clubDef = roomDefs.find((d) => d.theme.id === 'classroom_3')
+    if (clubDef) {
+      const [cox, coy, coz] = clubDef.origin
+      const fortunes = [
+        '【上上签 · 满绩降临】AIE1101 Final Demo 零卡顿满分，教授当场点赞！',
+        '【上吉签 · 欧皇附体】今夜 DDL 前两小时写完，编译一次通过无报错！',
+        '【中吉签 · 奶茶续命】学生活动中心外卖柜秒抢到冰博克，早八精神百倍！',
+        '【上签 · 幸运闪避】百万大道玩手机走完十步，保卫处巡逻车刚好转弯！',
+        '【大吉签 · 队友好运】下学期小组作业全员大腿，周报永远不用你熬夜！',
+        '【上上签 · 水池锦鲤】镜面水池紫金皮划艇加持，期末每一门轻松 95+！'
+      ]
+      let fortuneIdx = 0
+      world.interactables.push({
+        zone: 'classroom_3',
+        pos: new THREE.Vector3(cox - 0.18, coy, coz + 2.25),
+        radius: 1.6,
+        label: '抽一支期末运势签',
+        onInteract: ({ ui: u, audio: a, todo: t }) => {
+          const line = fortunes[fortuneIdx % fortunes.length]
+          fortuneIdx++
+          a?.confirm?.()
+          u?.subtitle?.({ en: line, zh: line, zhOnly: true }, 3.4)
+          t?.complete?.('club')
         }
-      } else if (theme.decor === 'meeting') {
-        addBox(ox, oy + 0.72, oz, 4.6, 0.14, 1.8, 0x8a6f50)
-        addBox(ox - 2.1, oy + 0.3, oz, 0.35, 0.6, 0.35, 0x3a3a3a)
-        addBox(ox + 2.1, oy + 0.3, oz, 0.35, 0.6, 0.35, 0x3a3a3a)
-      } else if (theme.decor === 'exam') {
-        addBox(ox, oy + 1.5, oz - 3.85, 5.5, 0.9, 0.06, 0x1d2a24)
+      })
+
+      const jukeboxOrder = ['blonded', 'jazzhop', 'vice', 'off']
+      const jukeboxLabels = {
+        blonded: '社团点歌台：正在播放 Frank Ocean - Pink + White（97.8 FM）',
+        jazzhop: '社团点歌台：正在播放 Nujabes - Luv(sic.) Part 3（88.2 FM）',
+        vice: '社团点歌台：正在播放 M83 - Midnight City（104.5 FM）',
+        off: '社团点歌台：已静音（可随时按 E 切歌或按 M 呼出电台轮盘）'
       }
+      world.interactables.push({
+        zone: 'classroom_3',
+        pos: new THREE.Vector3(cox + 2.4, coy, coz + 1.65),
+        radius: 1.75,
+        label: '社团点歌台：切歌 / 静音',
+        onInteract: ({ ui: u, audio: a, radio: r }) => {
+          const curId = r?.getCurrent?.()?.id || 'off'
+          const curIdx = jukeboxOrder.indexOf(curId)
+          const nextId = jukeboxOrder[(curIdx + 1) % jukeboxOrder.length]
+          r?.selectStation?.(nextId)
+          a?.select?.()
+          const msg = jukeboxLabels[nextId] || jukeboxLabels.off
+          u?.subtitle?.({ en: msg, zh: msg, zhOnly: true }, 2.6)
+        }
+      })
     }
 
     // 主教室里有老师：站立低模，只负责出声和站在讲台后；不做移动/交互
@@ -1183,11 +1243,13 @@ async function main() {
       scene.add(end)
     }
 
-    // 走廊灯
+    // 走廊灯（仅在走廊内点亮，在室外时自动关闭以减轻核显开销）
     for (let i = -2; i <= 2; i++) {
       const lamp = new THREE.PointLight(0xffe7c8, 18, 17, 2)
       lamp.position.set(siteX + i * 7.2, siteY + 2.85, CORR_Z)
+      lamp.visible = false
       scene.add(lamp)
+      trackZoneLight('corridor', lamp)
       const fixture = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.35), new THREE.MeshStandardMaterial({ color: 0xfff2d8, emissive: 0xffe3b0 }))
       fixture.position.set(siteX + i * 7.2, siteY + 3.16, CORR_Z)
       scene.add(fixture)
@@ -1228,13 +1290,26 @@ async function main() {
       bar.position.set(siteX + dx, siteY + 2.74, zFace + 0.1)
       scene.add(bar)
 
-      world.interactables.push({
-        zone: 'corridor',
-        pos: new THREE.Vector3(siteX + dx, siteY, CORR_N + 1.05),
-        radius: 2.4,
-        anchorId: i === 0 ? 'a_classroom' : `a_classroom_${i + 1}`,
-        label: theme.nameZh
-      })
+      if (theme.open) {
+        world.interactables.push({
+          zone: 'corridor',
+          pos: new THREE.Vector3(siteX + dx, siteY, CORR_N + 1.05),
+          radius: 2.4,
+          anchorId: i === 0 ? 'a_classroom' : `a_classroom_${i + 1}`,
+          label: theme.nameZh
+        })
+      } else {
+        world.interactables.push({
+          zone: 'corridor',
+          pos: new THREE.Vector3(siteX + dx, siteY, CORR_N + 1.05),
+          radius: 2.4,
+          label: theme.nameZh,
+          onInteract: ({ ui: u, audio: a }) => {
+            a?.select?.()
+            u?.subtitle?.({ en: theme.lockedMsg, zh: theme.lockedMsg, zhOnly: true }, 2.6)
+          }
+        })
+      }
     }
 
     // 走廊出口交互点（室外西门入口已由 teaching-b-portal.js 注册）
@@ -1383,6 +1458,7 @@ async function main() {
   const ui = new HUD()
   const blackout = new Blackout()
   const audio = new Audio()
+  const todo = !legacyOutdoor && useCampus ? createCampusTodo({ ui, audio }) : null
   const dust = createDust(scene)
   const player = new Player(scene, world)
   const rig = new CameraRig(camera, world)
@@ -1410,6 +1486,7 @@ async function main() {
     onToggle: (open) => {
       player.setPhone(open)
       ui.setPhone(open)
+      document.body.classList.toggle('phone-open', !!open)
     },
     getStatus: () => ({ zone: player.zone, stars: bits.stars })
   })
@@ -1563,6 +1640,7 @@ async function main() {
 
   bits.onClassDismissed = () => {
     if (classroomSeated) standUpFromHomeroom()
+    todo?.complete?.('classroom')
   }
 
   function applyZoneFx(zoneId) {
@@ -1573,6 +1651,11 @@ async function main() {
     } else {
       // 室内也要一点空气感：大图书馆 40m 深，没有雾时远处白墙会像一张纸
       scene.fog = new THREE.Fog(0xb9b1a3, 22, 95)
+    }
+    // 仅点亮当前所在室内区域的光源；在室外时关闭全部室内点光源，减轻核显着色器负担
+    for (const [zid, lights] of indoorZoneLights) {
+      const on = zid === zoneId
+      for (const l of lights) l.visible = on
     }
   }
 
@@ -1623,12 +1706,19 @@ async function main() {
   }
 
   function findInteractable() {
-    return world.interactables.find((x) => {
-      if (x.zone !== player.zone) return false
+    let best = null
+    let bestDistSq = Infinity
+    for (const x of world.interactables) {
+      if (x.zone !== player.zone) continue
       const dx = x.pos.x - player.pos.x
       const dz = x.pos.z - player.pos.z
-      return dx * dx + dz * dz < x.radius * x.radius
-    })
+      const d2 = dx * dx + dz * dz
+      if (d2 < x.radius * x.radius && d2 < bestDistSq) {
+        bestDistSq = d2
+        best = x
+      }
+    }
+    return best
   }
 
   /** 被追时进门：暂停输入 0.5s → 校长停在门口 2m、转身 → 播 PHONE_ESCAPED → 淡出传送 */
@@ -1656,7 +1746,7 @@ async function main() {
     const it = findInteractable()
     if (!it) return false
     if (typeof it.onInteract === 'function') {
-      it.onInteract({ ui, audio, player })
+      it.onInteract({ ui, audio, player, todo, radio })
       return true
     }
     if (bicycle?.isRiding?.()) bicycle.dismount(true)
@@ -2077,15 +2167,14 @@ async function main() {
         audio.select()
       }
       if (input.once('KeyE')) {
-        if (
-          !classroomSeated &&
-          !characters.tryTalk() &&
-          !classmates.tryTalk() &&
-          !tryInteract() &&
-          !vending?.tryUse?.() &&
-          !bicycle?.tryMount?.()
-        ) {
-          checkin?.tryTrigger()
+        if (!classroomSeated && !characters.tryTalk() && !classmates.tryTalk() && !tryInteract()) {
+          if (vending?.tryUse?.()) {
+            todo?.complete?.('morning')
+          } else if (bicycle?.tryMount?.()) {
+            todo?.complete?.('morning')
+          } else {
+            checkin?.tryTrigger()
+          }
         }
       }
       if (input.once('KeyQ') && bicycle?.isRiding?.()) bicycle.dismount()
@@ -2113,6 +2202,7 @@ async function main() {
         gtaJuice?.reset?.()
         vending?.reset?.()
         checkin?.reset()
+        todo?.reset?.()
         goTo(resetAnchorId)
       }
       const i = DIGITS.findIndex((c) => input.once(c))
@@ -2193,6 +2283,8 @@ async function main() {
           targetVel: player.vel,
           onBike: Boolean(bicycle?.isRiding?.())
         })
+        if (chaser.active) todo?.complete?.('chase')
+        if (bicycle?.isRiding?.()) todo?.complete?.('morning')
       } else if (!photoFrozen && state.is(S.WAKEUP)) {
         // 醒来过程中允许小幅挪动，但不出手指令
         bits.update(simDt)
@@ -2394,6 +2486,7 @@ async function main() {
     postcard,
     vending,
     gtaJuice,
+    todo,
     bus
   }
 

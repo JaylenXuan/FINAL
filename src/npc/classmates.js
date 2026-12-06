@@ -142,8 +142,8 @@ export class Classmates {
         { id: 'bullA', pos: [3.2, 0, -0.45], lines: ['CM_3', 'CM_3B', 'CM_3C'], ownFurniture: true, seatModelZ: 0.04 }
       ],
       classroom_3: [
-        { id: 'grubB', pos: [-2.6, 0, -0.66], lines: ['CM_4', 'CM_4B'], ownFurniture: false, seatModelZ: -0.02 },
-        { id: 'rooA', pos: [2.6, 0, -0.66], lines: ['CM_5', 'CM_5B'], ownFurniture: false, seatModelZ: -0.02 }
+        { id: 'grubB', pos: [-2.6, 0, -0.58], lines: ['CM_4', 'CM_4B'], ownFurniture: false, seatModelZ: 0.04 },
+        { id: 'rooA', pos: [2.6, 0, -0.58], lines: ['CM_5', 'CM_5B'], ownFurniture: false, seatModelZ: 0.04 }
       ]
     }
     const cast = ROOM_CAST[room.id] || []
