@@ -338,15 +338,17 @@ export function buildStudentCentre(scene, { heightAt } = {}) {
 
   if (scene) scene.add(group)
 
-  // 学生中心前开阔步道落点（fwd = 12.5m，面向学生中心门头、遮阳伞休闲区与百团招新公告栏）
-  const [ax, az] = toWorld(12.5, 0)
+  // 学生中心左侧社团区安全落点（fwd = 11.4m, right = -8.8m，完全避开主路与碰撞盒，落地正对百团招新公告栏与社团帐篷）
+  const [ax, az] = toWorld(11.4, -8.8)
+  const [lookX, lookZ] = toWorld(8.2, -9.0)
+  const clubYawDeg = THREE.MathUtils.radToDeg(Math.atan2(-(lookX - ax), -(lookZ - az)))
   const anchors = [
     {
       id: 'a_student_centre',
-      label: '学生中心广场',
+      label: '学生中心社团区',
       zone: 'outdoor',
       pos: new THREE.Vector3(ax, H(ax, az), az),
-      yaw: THREE.MathUtils.radToDeg(Math.atan2(OUT_X, OUT_Z))
+      yaw: clubYawDeg
     }
   ]
 
@@ -354,7 +356,7 @@ export function buildStudentCentre(scene, { heightAt } = {}) {
   const [bx, bz] = toWorld(7.6, -6.8)
   let noticeIdx = 0
   const notices = [
-    '百团招新公告栏：AIE1101 期末 3D 校园展正在 Teaching B 01 / 08 开放参观！',
+    '百团招新公告栏：AIE1101 期末 3D 校园展正在 Teaching B 01 / 03 开放参观！',
     '百团招新公告栏：街舞社 & 乐队社周五 19:30 学生中心前广场草坪路演，欢迎围观！',
     '百团招新公告栏：期末冲刺咖啡角营业中，早八骑紫金单车记得别低头看手机！'
   ]

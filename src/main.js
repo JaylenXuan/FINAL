@@ -1444,12 +1444,13 @@ async function main() {
 
   // 死亡选点/调试传送的四个锚点；教室用定制教室，其余用校园里最好找的点
   const pick = (id) => world.anchors.get(id)
-  // 1-4 号键与重生选点：1 教学楼B门口 / 2 镜面水池与紫金皮划艇 / 3 大学图书馆 / 4 01班教室
+  // 1-5 号键与重生选点：1 教学楼B门口 / 2 镜面水池与紫金皮划艇 / 3 大学图书馆 / 4 01班教室 / 5 学生中心社团区
   const deathAnchors = [
     classEntrance?.id || 'a_teach',
     world.anchors.has('a_mirror_pool') ? 'a_mirror_pool' : 'a_campus',
     'a_library',
-    'a_classroom'
+    'a_classroom',
+    'a_student_centre'
   ]
     .map((id) => pick(id))
     .filter(Boolean)
@@ -2011,7 +2012,7 @@ async function main() {
   }
 
   /* ---------- 每帧逻辑 ---------- */
-  const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4']
+  const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']
   const shadowAnchor = new THREE.Vector3(1e9, 0, 1e9)
   const lastShadowPos = new THREE.Vector3(1e9, 0, 1e9)
   let shadowRefreshTimer = 0
