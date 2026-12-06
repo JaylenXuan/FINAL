@@ -1444,9 +1444,13 @@ async function main() {
 
   // 死亡选点/调试传送的四个锚点；教室用定制教室，其余用校园里最好找的点
   const pick = (id) => world.anchors.get(id)
-  // 1 号键对应的是“教学楼B门口”，不是旧 OSM 的 a_teach。
-  // 翼楼贴到 B 栋之后 a_teach 已经在墙体/接缝里面，传送过去会卡进墙缝。
-  const deathAnchors = [classEntrance?.id || 'a_teach', 'a_campus', 'a_library', 'a_classroom']
+  // 1-4 号键与重生选点：1 教学楼B门口 / 2 镜面水池与紫金皮划艇 / 3 大学图书馆 / 4 01班教室
+  const deathAnchors = [
+    classEntrance?.id || 'a_teach',
+    world.anchors.has('a_mirror_pool') ? 'a_mirror_pool' : 'a_campus',
+    'a_library',
+    'a_classroom'
+  ]
     .map((id) => pick(id))
     .filter(Boolean)
   if (deathAnchors.length) world.anchorList = deathAnchors
