@@ -7,9 +7,12 @@ const NS = 'http://www.w3.org/2000/svg'
 const SIZE = 220
 const NORMAL_SIZE = 176
 const ANCHOR_COLOR = {
-  a_classroom: '#ffd166',
-  a_corridor: '#5fd3c4',
+  a_teach_entrance: '#ff9f68',
+  a_mirror_pool: '#c084fc',
   a_library: '#78c8ff',
+  a_classroom: '#ffd166',
+  a_student_centre: '#5fd3c4',
+  a_corridor: '#5fd3c4',
   a_plaza: '#ff8f6b'
 }
 const ZONE_LABEL = { outdoor: 'Plaza', classroom: 'Classroom', library: 'Library', corridor: 'Corridor' }
@@ -318,12 +321,26 @@ export function createMinimap({ data, world, display = null, onJump = null }) {
   }
 
   /* ---------------- 构建 ---------------- */
-  function currentSelectPoints() {
+  function selectView(anchors) {
+    const pts = (anchors || []).map((a) => anchorMapPoint(a))
+    if (!pts.length) return outdoorView()
+    const xs = pts.map((p) => p.x)
+    const zs = pts.map((p) => p.z)
+    const pad = 56
+    return {
+      minX: Math.min(...xs) - pad,
+      maxX: Math.max(...xs) + pad,
+      minZ: Math.min(...zs) - pad,
+      maxZ: Math.max(...zs) + pad
+    }
+  }
+
+  function currentSelectPoints(map) {
     if (!select) return []
-    const map = makeMap(outdoorView())
+    const m = map || makeMap(selectView(select.anchors))
     return select.anchors.map((a) => {
       const pt = anchorMapPoint(a)
-      return { anchor: a, x: map.tx(pt.x), y: map.tz(pt.z) }
+      return { anchor: a, x: m.tx(pt.x), y: m.tz(pt.z) }
     })
   }
 
@@ -383,19 +400,22 @@ export function createMinimap({ data, world, display = null, onJump = null }) {
     clear(baseG)
     clear(dynG)
     markers = []
-    const map = makeMap(outdoorView())
+    const map = makeMap(selectView(select?.anchors))
     drawOutdoorBase(map)
     const title = svgEl('text', {
       x: SIZE / 2,
       y: 16,
       'text-anchor': 'middle',
       fill: '#ffd166',
-      'font-size': 9,
+      'font-size': 9.5,
       'font-weight': 800,
-      'letter-spacing': '.22em'
+      'letter-spacing': '.2em',
+      'paint-order': 'stroke',
+      stroke: 'rgba(6,9,14,.92)',
+      'stroke-width': 2.6
     }, dynG)
     title.textContent = '选择重生地点'
-    const points = currentSelectPoints()
+    const points = currentSelectPoints(map)
     for (let i = 0; i < points.length; i++) {
       const p = points[i]
       const color = ANCHOR_COLOR[p.anchor.id] || '#ffffff'
@@ -412,35 +432,36 @@ export function createMinimap({ data, world, display = null, onJump = null }) {
       const dot = svgEl('circle', {
         cx: p.x,
         cy: p.y,
-        r: 5.2,
+        r: 6,
         fill: color,
         stroke: 'rgba(8,12,18,.95)',
-        'stroke-width': 1.2
+        'stroke-width': 1.3
       }, g)
       // 透明大热区：图标很小也能点
-      svgEl('circle', { cx: p.x, cy: p.y, r: 15, fill: 'transparent' }, g)
+      svgEl('circle', { cx: p.x, cy: p.y, r: 16, fill: 'transparent' }, g)
       const num = svgEl('text', {
         x: p.x,
-        y: p.y + 2.6,
+        y: p.y + 2.8,
         'text-anchor': 'middle',
         fill: '#0b0f14',
-        'font-size': 7,
+        'font-size': 7.8,
         'font-weight': 800
       }, g)
       num.textContent = String(i + 1)
+      // 选中的地名独立居中固定在底部提示上方，不随圆点 scale 偏移，也不遮挡 1-5 任意圆点
       const label = svgEl('text', {
-        x: p.x,
-        y: p.y + (i % 2 === 0 ? -14 : 22),
+        x: SIZE / 2,
+        y: SIZE - 28,
         'text-anchor': 'middle',
-        fill: 'rgba(240,245,250,.98)',
-        'font-size': 10,
-        'font-weight': 700,
+        fill: color,
+        'font-size': 10.5,
+        'font-weight': 800,
         'letter-spacing': '.04em',
         'paint-order': 'stroke',
-        stroke: 'rgba(6,9,14,.95)',
-        'stroke-width': 3
-      }, g)
-      label.textContent = p.anchor.label || p.anchor.id
+        stroke: 'rgba(6,9,14,.96)',
+        'stroke-width': 3.2
+      }, dynG)
+      label.textContent = `${i + 1}  ${p.anchor.label || p.anchor.id}`
       label.setAttribute('opacity', '0')
       g.style.cursor = 'pointer'
       g.addEventListener('click', (e) => {
@@ -451,19 +472,19 @@ export function createMinimap({ data, world, display = null, onJump = null }) {
       })
       markers.push({ g, ring, dot, label, x: p.x, y: p.y, color })
     }
-    // 顶部提示
+    // 底部操作提示（按实际锚点数量动态显示 1-5）
     const hint = svgEl('text', {
       x: SIZE / 2,
-      y: SIZE - 16,
+      y: SIZE - 14,
       'text-anchor': 'middle',
-      fill: 'rgba(225,235,245,.9)',
-      'font-size': 8.5,
+      fill: 'rgba(232,240,248,.94)',
+      'font-size': 8.2,
       'letter-spacing': '.04em',
       'paint-order': 'stroke',
-      stroke: 'rgba(6,9,14,.9)',
-      'stroke-width': 2.4
+      stroke: 'rgba(6,9,14,.94)',
+      'stroke-width': 2.6
     }, dynG)
-    hint.textContent = '↑↓ / 1-4 选择    ENTER / 再次点击确认'
+    hint.textContent = `↑↓ / 1-${points.length} 选择    ENTER / 再次点击确认`
     tag.style.display = 'none'
     drawFrame()
     paintSelection()
@@ -472,15 +493,19 @@ export function createMinimap({ data, world, display = null, onJump = null }) {
   /* ---------------- 选择 ---------------- */
   function paintSelection() {
     if (!select) return
+    let activeGroup = null
     for (let i = 0; i < markers.length; i++) {
       const m = markers[i]
       const sel = i === select.index
-      m.dot.setAttribute('r', sel ? 6.4 : 5)
-      m.ring.setAttribute('r', sel ? 13 : 8)
+      m.dot.setAttribute('r', sel ? 7.2 : 5.8)
+      m.ring.setAttribute('r', sel ? 14 : 8.5)
       m.ring.setAttribute('opacity', sel ? '1' : '.55')
       m.label.setAttribute('opacity', sel ? '1' : '0')
-      m.g.setAttribute('transform', sel ? `translate(${m.x} ${m.y}) scale(1.12) translate(${-m.x} ${-m.y})` : '')
+      m.g.setAttribute('transform', sel ? `translate(${m.x} ${m.y}) scale(1.1) translate(${-m.x} ${-m.y})` : '')
+      if (sel) activeGroup = m.g
     }
+    // 选中的锚点与文字置顶渲染，绝不被其他圆点遮挡
+    if (activeGroup) dynG.appendChild(activeGroup)
   }
 
   function pick(i) {
@@ -506,7 +531,7 @@ export function createMinimap({ data, world, display = null, onJump = null }) {
 
   function beginSelect(anchors, defaultId, onConfirm) {
     select = {
-      anchors: anchors.slice(0, 4),
+      anchors: anchors.slice(0, 5),
       index: Math.max(0, anchors.findIndex((a) => a.id === defaultId)),
       onConfirm,
       confirmed: false,

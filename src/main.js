@@ -1455,11 +1455,11 @@ async function main() {
     .map((id) => pick(id))
     .filter(Boolean)
   if (deathAnchors.length) world.anchorList = deathAnchors
-  // 地图显示坐标：教室在 x=5000，死亡地图上要落到教学楼B门口
+  // 地图显示坐标：教室在 x=5000，落到教学楼B楼体内部（略偏东北，与 1 号门口圆点错开 24m 不重叠）
   const anchorDisplay = new Map()
   const entrancePoint = classEntrance?.pos || teachPlaza?.pos
   if (entrancePoint) {
-    anchorDisplay.set('a_classroom', { x: entrancePoint.x, z: entrancePoint.z })
+    anchorDisplay.set('a_classroom', { x: entrancePoint.x + 20, z: entrancePoint.z - 16 })
     if (classEntrance?.id) anchorDisplay.set(classEntrance.id, { x: entrancePoint.x, z: entrancePoint.z })
   }
 
