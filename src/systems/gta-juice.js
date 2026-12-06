@@ -635,8 +635,8 @@ export function createGtaJuice({
     }
     if (!busted) return false
     busted.age += dt
-    if (busted.age >= 1.55) bustedEl.classList.add('is-leaving')
-    if (busted.age >= 1.85) finishBusted(true)
+    if (busted.age >= 2.15) bustedEl.classList.add('is-leaving')
+    if (busted.age >= 2.5) finishBusted(true)
     return true
   }
 

@@ -6,8 +6,13 @@ export class Input {
     this.enabled = true
 
     window.addEventListener('keydown', (e) => {
-      // Tab / Space / 方向键都给浏览器留了默认行为（切焦点 / 滚动 / 翻页），必须拦掉
-      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
+      // Tab / Space / 方向键都给浏览器留了默认行为（切焦点 / 滚动 / 翻页），必须拦掉并主动失焦防止按钮劫持 WASD
+      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault()
+        if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur()
+        }
+      }
       if (['ShiftLeft', 'ShiftRight'].includes(e.code)) this.down.add('Shift')
       this.down.add(e.code)
       if (!e.repeat) this.pressed.add(e.code)

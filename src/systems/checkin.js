@@ -81,23 +81,23 @@ const CHECKIN_STYLES = `
   box-shadow: 0 0 12px rgba(246, 198, 91, .95), 0 0 20px rgba(169, 116, 255, .75);
 }
 
-/* 靠近地标时的交互提示 */
+/* 靠近地标时的交互提示（投影仪后排高对比大字条） */
 .aie-checkin__prompt {
   position: absolute;
   left: 50%;
-  bottom: 150px;
+  bottom: 156px;
   max-width: calc(100vw - 36px);
-  padding: 9px 16px;
-  border: 1px solid rgba(190, 167, 255, .38);
-  border-radius: 11px;
-  background: rgba(10, 14, 20, .74);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, .35);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #f7f2ff;
-  font-size: 12.5px;
+  padding: 11px 22px;
+  border: 1px solid rgba(206, 182, 255, .52);
+  border-radius: 12px;
+  background: rgba(10, 14, 20, .82);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .44);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f9f5ff;
+  font-size: 15.5px;
   font-weight: 600;
-  letter-spacing: .035em;
+  letter-spacing: .04em;
   white-space: nowrap;
   opacity: 0;
   transform: translateX(-50%) translateY(8px);
