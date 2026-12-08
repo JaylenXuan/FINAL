@@ -1912,6 +1912,7 @@ async function main() {
       })
     } else {
       bicycle?.dismount?.(true)
+      gtaJuice?.applyBustedGrayscale?.()
       minimap.setMode('select')
       director.play('caught', {
         title: lines.WRONG_TITLE?.zh || '答错',
@@ -1927,6 +1928,7 @@ async function main() {
     }
     if (name.startsWith('wake_up')) {
       state.set(S.PLAY)
+      gtaJuice?.restoreCanvasFilter?.(0.9)
       // 坐椅苏醒进入 01 班点名流程时不清空 class_sleep 计时器，但仍复位 phone_walk 避免重生后室外再也不触发追捕
       if (!classroomSeated) {
         bits.reset()

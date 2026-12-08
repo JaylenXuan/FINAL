@@ -593,10 +593,33 @@ export function createGtaJuice({
     }
   }
 
-  function restoreCanvasFilter() {
+  let canvasGrayscaleHeld = false
+
+  function applyBustedGrayscale() {
     const canvas = document.querySelector('#app canvas') || document.querySelector('canvas')
-    if (canvas) canvas.style.filter = ''
-    canvasRestoreTimer = 0.24
+    if (canvas) {
+      if (!canvasGrayscaleHeld) savedCanvasTransition = canvas.style.transition
+      canvas.style.transition = savedCanvasTransition ? `${savedCanvasTransition}, filter .18s ease` : 'filter .18s ease'
+      canvas.style.filter = 'grayscale(1) contrast(1.42) brightness(.66)'
+    }
+    canvasRestoreTimer = 0
+    canvasGrayscaleHeld = true
+  }
+
+  function restoreCanvasFilter(fadeSec = 0.9) {
+    if (!canvasGrayscaleHeld) return
+    canvasGrayscaleHeld = false
+    const canvas = document.querySelector('#app canvas') || document.querySelector('canvas')
+    if (canvas) {
+      const dur = Math.max(0.18, Number(fadeSec) || 0.9)
+      canvas.style.transition = savedCanvasTransition
+        ? `${savedCanvasTransition}, filter ${dur}s ease-out`
+        : `filter ${dur}s ease-out`
+      canvas.style.filter = ''
+      canvasRestoreTimer = dur + 0.08
+    } else {
+      canvasRestoreTimer = 0
+    }
   }
 
   function finishBusted(callCallback = true) {
@@ -604,18 +627,14 @@ export function createGtaJuice({
     const callback = busted.onDone
     busted = null
     bustedEl.classList.remove('is-active', 'is-leaving')
-    restoreCanvasFilter()
+    // 正常进入选点重生流程时保持黑白滤镜，直到重生完成后再由主流程平滑恢复彩色；强制取消时立刻清除。
+    if (!callCallback) restoreCanvasFilter(0.2)
     if (callCallback && typeof callback === 'function') callback()
   }
 
   function triggerBusted(onDone) {
     if (busted) return
-    const canvas = document.querySelector('#app canvas') || document.querySelector('canvas')
-    if (canvas) {
-      savedCanvasTransition = canvas.style.transition
-      canvas.style.transition = savedCanvasTransition ? `${savedCanvasTransition}, filter .18s ease` : 'filter .18s ease'
-      canvas.style.filter = 'grayscale(1) contrast(1.42) brightness(.66)'
-    }
+    applyBustedGrayscale()
     districtEl.classList.remove('is-visible')
     districtAge = Infinity
     busted = { age: 0, onDone }
@@ -635,8 +654,8 @@ export function createGtaJuice({
     }
     if (!busted) return false
     busted.age += dt
-    if (busted.age >= 2.15) bustedEl.classList.add('is-leaving')
-    if (busted.age >= 2.5) finishBusted(true)
+    if (busted.age >= 2.45) bustedEl.classList.add('is-leaving')
+    if (busted.age >= 2.8) finishBusted(true)
     return true
   }
 
@@ -729,6 +748,7 @@ export function createGtaJuice({
 
   function clearWanted() {
     finishBusted(false)
+    canvasGrayscaleHeld = false
     const canvas = document.querySelector('#app canvas') || document.querySelector('canvas')
     if (canvas) {
       canvas.style.filter = ''
@@ -802,6 +822,8 @@ export function createGtaJuice({
   return {
     update,
     triggerBusted,
+    applyBustedGrayscale,
+    restoreCanvasFilter,
     isBustedActive: () => !!busted,
     notifyViolation,
     setWaypoint,

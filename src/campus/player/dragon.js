@@ -1187,6 +1187,7 @@ export function createDragon() {
     }
     externalModel = true
     body.add(visual)
+    bob.visible = true
     // 以包围盒最低点对齐脚底，兼容 Tripo 原点在模型中心。
     visual.updateMatrixWorld(true)
     const footBox = new THREE.Box3().setFromObject(visual)
@@ -1197,7 +1198,11 @@ export function createDragon() {
     }
   }
 
+  // 外供 GLB 加载完成前先隐藏旧版程序化模型，避免首次打开页面时闪过一帧旧模型；仅在加载失败时回退显示。
+  bob.visible = false
+
   new GLTFLoader().load('/models/player/player-dragon-filled.glb', onDragonLoaded, undefined, (err) => {
+    bob.visible = true
     console.warn('[player] supplied dragon load failed', err)
   })
 

@@ -49,11 +49,11 @@ function makeFrontAtlasTexture() {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = '#fff3cf'
-  ctx.font = '900 44px "Arial Black", "PingFang SC", sans-serif'
-  ctx.fillText('CUHKSZ SPURK', 256, 62)
+  ctx.font = '900 42px "Arial Black", "PingFang SC", "Microsoft YaHei", sans-serif'
+  ctx.fillText('CUHKSZ 补水啦', 256, 62)
   ctx.fillStyle = '#f6d170'
   ctx.font = '700 20px "PingFang SC", "Microsoft YaHei", sans-serif'
-  ctx.fillText('紫金元气特饮  /  12s 无限冲刺补给', 256, 102)
+  ctx.fillText('补水啦电解质水  /  12s 无限冲刺补给', 256, 102)
 
   // 透明橱窗背景与内灯
   ctx.fillStyle = '#121722'
@@ -68,7 +68,7 @@ function makeFrontAtlasTexture() {
   // 4 层陈列罐装饮料
   const canPalettes = [
     ['#8d4ec9', '#e9c46a', 'PURPLE'],
-    ['#2a9d8f', '#d8f3dc', 'SPRUNK'],
+    ['#2a9d8f', '#d8f3dc', '补水啦'],
     ['#d97724', '#ffe8c2', 'CITRUS'],
     ['#c93b4b', '#ffd6dc', 'ECOLA']
   ]
@@ -329,7 +329,7 @@ export function createVendingSystem({ scene, world, player, audio, ui, heightAt,
 
     machines.push({
       id: spot.id || 'vending',
-      label: spot.label || '紫金元气贩卖机',
+      label: spot.label || '补水啦贩卖机',
       zone: zoneId,
       x: spot.x,
       y,
@@ -368,7 +368,7 @@ export function createVendingSystem({ scene, world, player, audio, ui, heightAt,
     const m = findNearby()
     if (!m) return ''
     if (cooldown > 0.25) return `${m.label} / 取饮中...`
-    return `按 E 购买能量饮料 (${m.label})`
+    return `按 E 购买补水啦 (${m.label})`
   }
 
   function tryUse() {
@@ -389,7 +389,7 @@ export function createVendingSystem({ scene, world, player, audio, ui, heightAt,
 
     playVendingSound(audio)
     ui?.subtitle?.(
-      { en: 'CUHKSZ SPURK! Stamina full + 12s sprint boost.', zh: '畅饮紫金元气饮料！体力回满 / 12 秒无限冲刺' },
+      { en: 'Bushuila! Stamina full + 12s sprint boost.', zh: '畅饮补水啦！体力回满 / 12 秒无限冲刺' },
       2.2
     )
 

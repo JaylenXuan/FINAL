@@ -4,9 +4,10 @@
   "version": "0.6.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5181",
+    "dev": "vite --host 127.0.0.1 --port 5181 --open",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 4181",
+    "preview": "vite preview --host 127.0.0.1 --port 4181 --open",
+    "start": "vite preview --host 127.0.0.1 --port 4181 --open",
     "validate": "node scripts/validate-world.mjs"
   },
   "dependencies": {
